@@ -1,25 +1,40 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from typing import Any
 
 
 REQUIRED_DOCS: dict[str, dict[str, list[str]]] = {
-    "README.md": {"contains": ["# Codex Global Flow", "## Goals", "## Non-Goals For V1", "## Quick Start"]},
-    "AGENTS.md": {"contains": ["local overlay", "upstream BotBrigade", "code_review.md"]},
+    "README.md": {"contains": ["# Codex Global Flow", "## How It Works", "## Install", "## What Install Changes"]},
+    "INSTALL.md": {"contains": ["# Install Codex Global Flow", "## Dry Run", "## Uninstall"]},
+    "AGENTS.md": {"contains": ["canonical public source", "package/install-spec.json", "package_manager.py"]},
     "code_review.md": {"contains": ["# Code Review Policy", "## Always Check", "## This Repo Specifically"]},
-    "docs/adr-0001-local-overlay.md": {"contains": ["# ADR 0001", "## Decision", "## Consequences"]},
+    "docs/adr-0001-public-package.md": {"contains": ["# ADR 0001", "## Decision", "## Consequences"]},
+    "docs/migration-and-compatibility.md": {"contains": ["# Migration And Compatibility", "## Role Mapping", "## Skill Mapping"]},
+    "docs/publishing-checklist.md": {"contains": ["# Publishing Checklist", "## Required", "## Recommended"]},
     "docs/target-matrix.md": {"contains": ["# V1 Target Matrix", "## Supported In V1", "## Explicitly Deferred"]},
     "docs/future-integrations.md": {"contains": ["# Future Integrations", "## Services That Still Need Real Setup"]},
-    "workflow/overview.md": {"contains": ["# Workflow Overlay Overview", "## Overlay Rules"]},
+    "workflow/overview.md": {"contains": ["# Workflow System Overview", "## Core Pieces", "## Workflow Rules"]},
     "workflow/checklists/ready.md": {"contains": ["# Ready Checklist", "## Pass Conditions"]},
     "workflow/checklists/high-risk.md": {"contains": ["# High-Risk Planning Checklist", "## Safety"]},
     "workflow/checklists/final-ship.md": {"contains": ["# Final Ship Checklist", "## Confirm"]},
-    "workflow/contracts/README.md": {"contains": ["# Draft Packet Envelopes", "These packet contracts are `draft v0`"]},
-    "workflow/contracts/json-schema-subset.md": {"contains": ["# Supported JSON Schema Subset", "The local validator does not implement full JSON Schema."]},
-    ".agents/skills/bb-plan/SKILL.md": {"contains": ["name: bb-plan", "# bb-plan"]},
-    ".agents/skills/bb-review/SKILL.md": {"contains": ["name: bb-review", "# bb-review"]},
+    "workflow/contracts/README.md": {"contains": ["# Draft Packet Envelopes", "draft v0"]},
+    "workflow/contracts/json-schema-subset.md": {
+        "contains": ["# Supported JSON Schema Subset", "The local validator does not implement full JSON Schema."]
+    },
+    "package/install-spec.json": {"contains": ["managed_links", "managed_tables", "managed_feature_keys"]},
+    "package/codex-home/AGENTS.md": {"contains": ["$botbrigade", "$botbrigade-plan", "$botbrigade-review"]},
+    "package/codex-home/config.workflow.toml": {"contains": ["[agents.plan_critic]", "[mcp_servers.sentry]", "[features]"]},
+    "scripts/package_manager.py": {"contains": ["def install(", "def uninstall(", "def merge_config_text("]},
+    "scripts/install.sh": {"contains": ["package_manager.py", "install"]},
+    "scripts/uninstall.sh": {"contains": ["package_manager.py", "uninstall"]},
+    ".agents/skills/botbrigade/SKILL.md": {"contains": ["# BotBrigade", "$botbrigade lead", "### Lead"]},
+    ".agents/skills/botbrigade-plan/SKILL.md": {"contains": ["name: botbrigade-plan", "# botbrigade-plan"]},
+    ".agents/skills/botbrigade-review/SKILL.md": {"contains": ["name: botbrigade-review", "# botbrigade-review"]},
+    ".agents/skills/bb-plan/SKILL.md": {"contains": ["name: bb-plan", "Compatibility alias"]},
+    ".agents/skills/bb-review/SKILL.md": {"contains": ["name: bb-review", "Compatibility alias"]},
 }
 
 VALID_PACKET_MAP = {
@@ -46,6 +61,9 @@ SUPPORTED_SCHEMA_KEYS = {
 }
 
 SUPPORTED_SCHEMA_TYPES = {"object", "array", "string", "boolean", "integer"}
+
+TEXT_SUFFIXES = {".md", ".json", ".py", ".toml", ".yaml", ".yml", ".sh"}
+SKIP_DIRS = {".git", "__pycache__", ".pytest_cache"}
 
 
 def repo_root_from_here() -> Path:
@@ -193,3 +211,61 @@ def generate_instructions(root: Path, check: bool = False, manifest_relative: st
     manifest_path = root / manifest_relative
     outputs = render_outputs(manifest_path)
     write_outputs(root, outputs, check=check)
+
+
+def validate_no_personal_paths(root: Path) -> None:
+    users_prefix = "/" + "Users" + "/"
+    for path in root.rglob("*"):
+        if any(part in SKIP_DIRS for part in path.parts):
+            continue
+        if path.is_dir() or path.suffix == ".pyc":
+            continue
+        if path.name == "Makefile" or path.suffix in TEXT_SUFFIXES:
+            try:
+                content = path.read_text(encoding="utf-8")
+            except UnicodeDecodeError:
+                continue
+            if re.search(re.escape(users_prefix) + r"[^/\s]+", content):
+                relative = path.relative_to(root)
+                raise ValidationError(f"{relative}: contains a personal absolute path")
+
+
+def validate_install_spec(root: Path) -> None:
+    spec_path = root / "package" / "install-spec.json"
+    spec = load_json(spec_path)
+    for link in spec["managed_links"]:
+        source_path = root / link["source"]
+        if not source_path.exists():
+            raise ValidationError(f"install spec source missing: {link['source']}")
+        if not link["target"].startswith("~/" ):
+            raise ValidationError(f"install spec target must use ~/ prefix: {link['target']}")
+
+    fragment_text = (root / spec["config"]["workflow_fragment"]).read_text(encoding="utf-8")
+    for table in spec["config"]["managed_tables"]:
+        if f"[{table}]" not in fragment_text:
+            raise ValidationError(f"workflow config fragment missing table [{table}]")
+    if "multi_agent" not in fragment_text:
+        raise ValidationError("workflow config fragment missing multi_agent")
+
+
+def validate_compatibility(root: Path) -> None:
+    compatibility = load_json(root / "workflow" / "compatibility.json")
+    migration_doc = (root / "docs" / "migration-and-compatibility.md").read_text(encoding="utf-8")
+    skill_doc = (root / ".agents" / "skills" / "botbrigade" / "SKILL.md").read_text(encoding="utf-8")
+    readme = (root / "README.md").read_text(encoding="utf-8")
+
+    for role in compatibility["roles"]:
+        display_name = role["display_name"]
+        if display_name not in migration_doc or display_name not in skill_doc or display_name not in readme:
+            raise ValidationError(f"compatibility role missing from docs or skill: {display_name}")
+        for alias in role["legacy_aliases"]:
+            if alias not in migration_doc or alias not in skill_doc:
+                raise ValidationError(f"legacy alias missing from migration doc or skill: {alias}")
+
+    for skill in compatibility["skills"]:
+        primary = skill["primary"]
+        if primary not in readme and primary not in migration_doc:
+            raise ValidationError(f"skill mapping missing from docs: {primary}")
+        for alias in skill["aliases"]:
+            if alias not in readme and alias not in migration_doc:
+                raise ValidationError(f"skill alias missing from docs: {alias}")

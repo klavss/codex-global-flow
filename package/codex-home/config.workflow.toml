@@ -1,0 +1,44 @@
+[agents.plan_critic]
+description = "Read-only BotBrigade planning critic for hidden complexity, rollback gaps, migration risk, and edge cases."
+config_file = "agents/plan_critic.toml"
+nickname_candidates = ["Critic", "Plan Critic"]
+
+[agents.docs_researcher]
+description = "Read-only BotBrigade docs researcher that verifies current framework, API, and tooling behavior with MCP docs and live web."
+config_file = "agents/docs_researcher.toml"
+nickname_candidates = ["Docs", "Researcher"]
+
+[agents.reviewer]
+description = "Read-only BotBrigade reviewer for correctness, regressions, security, data integrity, and maintainability hazards."
+config_file = "agents/reviewer.toml"
+nickname_candidates = ["Reviewer", "Auditor"]
+
+[agents.pr_explorer]
+description = "Read-only BotBrigade explorer that maps codepaths, blast radius, and validation targets quickly."
+config_file = "agents/pr_explorer.toml"
+nickname_candidates = ["Explorer", "Mapper"]
+
+[agents.test_designer]
+description = "Read-only BotBrigade test designer for minimum high-value validation, anti-cases, and failure surfaces."
+config_file = "agents/test_designer.toml"
+nickname_candidates = ["Validator", "Breaker"]
+
+[mcp_servers.openaiDeveloperDocs]
+url = "https://developers.openai.com/mcp"
+required = false
+startup_timeout_sec = 20
+
+[mcp_servers.context7]
+command = "npx"
+args = ["-y", "@upstash/context7-mcp"]
+env_vars = ["CONTEXT7_API_KEY"]
+required = false
+startup_timeout_sec = 20
+
+[mcp_servers.sentry]
+url = "https://mcp.sentry.dev/mcp"
+required = false
+startup_timeout_sec = 20
+
+[features]
+multi_agent = true

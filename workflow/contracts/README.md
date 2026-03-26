@@ -2,15 +2,15 @@
 
 These packet contracts are `draft v0` companion summaries.
 
-They are here to make handoffs less fuzzy while this control repo is being dogfooded.
-They are not final standards yet, and they do not replace upstream BotBrigade artifact requirements.
+They are here to make BotBrigade handoffs less fuzzy while the public package is being dogfooded.
+They are not final standards, and they do not replace the fuller artifacts BotBrigade still expects.
 
 ## Why Drafts
 
 - we want structure now
 - we do not want to pretend the shapes are finished
-- we can tighten them after a few real runs
-- we want a concise summary layer without stripping out upstream-required detail
+- we can tighten them after more real runs
+- we want concise summaries without stripping out important context
 
 ## Current Packets
 

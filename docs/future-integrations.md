@@ -1,26 +1,26 @@
 # Future Integrations
 
-These are intentionally not wired in V1.
+These are intentionally not wired by the public package in v1.
 
 ## Services That Still Need Real Setup
 
 - Sentry
-- OpenTelemetry exporter
+- OpenTelemetry collector or exporter setup
 - LaunchDarkly or Statsig
-- CodeRabbit or Copilot review setup
-- Codex app automations
-- Codex GitHub Action automations
+- CodeRabbit or GitHub Copilot review
+- Codex automations
 
 ## Why They Are Deferred
 
-- they need credentials, accounts, or external approval
+- they need credentials, accounts, or organization-level decisions
 - fake placeholders would create false confidence
-- the local workflow should prove itself before external setup expands it
+- the base workflow should stay installable without third-party setup
 
 ## Local Prep Already Done
 
-- review policy exists
-- generated GitHub instruction files exist
-- readiness and high-risk checklists exist
+- global Codex guidance assets are packaged
+- BotBrigade helper agents are packaged
+- companion skills are packaged
+- ready, high-risk, and final-ship checklists exist
 - draft packet envelopes exist
-- validation commands exist
+- install, uninstall, and validation tooling exist

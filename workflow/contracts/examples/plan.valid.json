@@ -1,13 +1,13 @@
 {
   "version": "v0",
   "packet_type": "plan",
-  "task_id": "bb-v2-bootstrap",
-  "upstream_artifacts": ["docs/adr-0001-local-overlay.md", "workflow/overview.md"],
-  "goal": "Bootstrap a local BotBrigade overlay repo.",
-  "accepted_brief": "Create a dogfoodable control repo without pretending external services are wired.",
-  "changed_surface": ["repo guidance", "workflow docs", "validation scripts"],
-  "risks": ["overlay drift", "premature schema rigidity"],
-  "acceptance_criteria": ["Repo has local guidance.", "Repo can validate itself."],
-  "open_questions": ["Which external reviewer should be piloted first?"],
-  "source_refs": ["workflow/overview.md", "docs/adr-0001-local-overlay.md"]
+  "task_id": "public-package-bootstrap",
+  "upstream_artifacts": ["docs/adr-0001-public-package.md", "workflow/overview.md"],
+  "goal": "Ship Codex Global Flow as a public, installable workflow package.",
+  "accepted_brief": "Make this repo the canonical public source for BotBrigade packaging, without pretending external services are already wired.",
+  "changed_surface": ["public docs", "skill bundle", "installer", "validation tooling"],
+  "risks": ["install overwrite risk", "config merge mistakes", "alias drift"],
+  "acceptance_criteria": ["Package installs with backups.", "Package uninstalls cleanly.", "Public docs stay honest."],
+  "open_questions": ["Which external review lane should be piloted first after packaging?"],
+  "source_refs": ["workflow/overview.md", "docs/adr-0001-public-package.md"]
 }

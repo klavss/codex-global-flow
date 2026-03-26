@@ -1,0 +1,74 @@
+{
+  "manifest_version": 1,
+  "managed_links": [
+    {
+      "source": "package/codex-home/AGENTS.md",
+      "target": "~/.codex/AGENTS.md",
+      "kind": "file"
+    },
+    {
+      "source": "package/codex-home/agents/plan_critic.toml",
+      "target": "~/.codex/agents/plan_critic.toml",
+      "kind": "file"
+    },
+    {
+      "source": "package/codex-home/agents/docs_researcher.toml",
+      "target": "~/.codex/agents/docs_researcher.toml",
+      "kind": "file"
+    },
+    {
+      "source": "package/codex-home/agents/reviewer.toml",
+      "target": "~/.codex/agents/reviewer.toml",
+      "kind": "file"
+    },
+    {
+      "source": "package/codex-home/agents/pr_explorer.toml",
+      "target": "~/.codex/agents/pr_explorer.toml",
+      "kind": "file"
+    },
+    {
+      "source": "package/codex-home/agents/test_designer.toml",
+      "target": "~/.codex/agents/test_designer.toml",
+      "kind": "file"
+    },
+    {
+      "source": ".agents/skills/botbrigade",
+      "target": "~/.agents/skills/botbrigade",
+      "kind": "directory"
+    },
+    {
+      "source": ".agents/skills/botbrigade-plan",
+      "target": "~/.agents/skills/botbrigade-plan",
+      "kind": "directory"
+    },
+    {
+      "source": ".agents/skills/botbrigade-review",
+      "target": "~/.agents/skills/botbrigade-review",
+      "kind": "directory"
+    },
+    {
+      "source": ".agents/skills/bb-plan",
+      "target": "~/.agents/skills/bb-plan",
+      "kind": "directory"
+    },
+    {
+      "source": ".agents/skills/bb-review",
+      "target": "~/.agents/skills/bb-review",
+      "kind": "directory"
+    }
+  ],
+  "config": {
+    "workflow_fragment": "package/codex-home/config.workflow.toml",
+    "managed_tables": [
+      "agents.plan_critic",
+      "agents.docs_researcher",
+      "agents.reviewer",
+      "agents.pr_explorer",
+      "agents.test_designer",
+      "mcp_servers.openaiDeveloperDocs",
+      "mcp_servers.context7",
+      "mcp_servers.sentry"
+    ],
+    "managed_feature_keys": ["multi_agent"]
+  }
+}

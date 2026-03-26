@@ -1,11 +1,11 @@
 {
   "version": "v0",
   "packet_type": "review",
-  "task_id": "bb-v2-bootstrap",
+  "task_id": "public-package-bootstrap",
   "upstream_artifacts": ["code_review.md", "README.md"],
-  "change_summary": "Added local overlay docs, draft contracts, and generator tooling.",
-  "review_scope": ["AGENTS.md", "workflow/", "scripts/"],
+  "change_summary": "Added public packaging docs, install tooling, and canonical BotBrigade assets.",
+  "review_scope": ["AGENTS.md", "package/", "scripts/", ".agents/skills/"],
   "findings": [],
-  "residual_risks": ["Draft packet shapes may still change after dogfooding."],
+  "residual_risks": ["Draft packet shapes may still tighten after more real-world use."],
   "source_refs": ["code_review.md", "workflow/contracts/README.md"]
 }

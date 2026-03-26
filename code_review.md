@@ -6,18 +6,21 @@ Review for project outcome, not just diff cleanliness.
 
 - correctness and regression risk
 - missing validation
+- install or uninstall safety
+- config preservation
 - hidden coupling
-- observability gaps
-- rollout or rollback hazards
+- observability and rollback clarity
 - documentation drift
 
 ## This Repo Specifically
 
-- keep the repo-local overlay clearly separate from upstream BotBrigade truth
+- keep `Codex Global Flow` as the public package name and `BotBrigade` as the workflow name
+- keep public role names and legacy aliases consistent with [workflow/compatibility.json](workflow/compatibility.json)
 - do not let generated GitHub instructions become more authoritative than the source fragments
-- keep code-review-relevant instructions within the first 4,000 characters of any custom instruction file
+- keep code-review-relevant instruction files short and deterministic
 - do not present draft packet contracts as frozen standards
-- call out any placeholder that looks wired when it is not
+- call out any installer behavior that could overwrite user state without a reversible backup
+- call out any config merge logic that could silently drop user defaults
 
 ## Good Review Output
 

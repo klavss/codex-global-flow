@@ -1,11 +1,11 @@
 {
   "version": "v0",
   "packet_type": "final",
-  "task_id": "bb-v2-bootstrap",
+  "task_id": "public-package-bootstrap",
   "upstream_artifacts": ["docs/roadmap.md", "docs/future-integrations.md"],
   "verdict": "ship-with-known-risk",
   "blockers": [],
-  "residual_risks": ["External services still need manual setup."],
-  "follow_up": ["Pilot one external reviewer.", "Dogfood packet drafts on real tasks."],
+  "residual_risks": ["Published install URL still depends on where the repo is hosted."],
+  "follow_up": ["Publish the repo.", "Pilot one external reviewer.", "Dogfood the package on real repos."],
   "source_refs": ["docs/roadmap.md", "docs/future-integrations.md"]
 }

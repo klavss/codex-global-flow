@@ -1,15 +1,14 @@
 ---
 name: bb-plan
-description: Planning-only BotBrigade overlay for this control repo. Use when you want to design or revise workflow structure without implementing files yet.
+description: Compatibility alias for botbrigade-plan.
 ---
 
 # bb-plan
 
-Use this for planning-only work in this repo.
+This is the compatibility alias for `botbrigade-plan`.
 
-## Focus
+Use the same workflow as [botbrigade-plan](../botbrigade-plan/SKILL.md):
 
-- keep the repo as an overlay, not a fork
-- prefer small, dogfoodable slices
-- keep external-service work clearly out of local-only milestones
-- record what is `live`, `draft`, and `future`
+- run the `Ready` gate
+- plan and critique the work
+- stop before implementation

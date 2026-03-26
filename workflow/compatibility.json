@@ -1,0 +1,66 @@
+{
+  "roles": [
+    {
+      "id": "lead",
+      "display_name": "Lead",
+      "command_aliases": ["lead"],
+      "legacy_aliases": ["captain"]
+    },
+    {
+      "id": "planner",
+      "display_name": "Planner",
+      "command_aliases": ["planner"],
+      "legacy_aliases": ["planoor"]
+    },
+    {
+      "id": "plan_reviewer",
+      "display_name": "Plan Reviewer",
+      "command_aliases": ["plan-review", "plan-reviewer"],
+      "legacy_aliases": ["critique"]
+    },
+    {
+      "id": "builder",
+      "display_name": "Builder",
+      "command_aliases": ["builder"],
+      "legacy_aliases": ["jose", "José"]
+    },
+    {
+      "id": "validator",
+      "display_name": "Validator",
+      "command_aliases": ["validator"],
+      "legacy_aliases": ["tester"]
+    },
+    {
+      "id": "reviewer",
+      "display_name": "Reviewer",
+      "command_aliases": ["reviewer"],
+      "legacy_aliases": ["auditor"]
+    },
+    {
+      "id": "documenter",
+      "display_name": "Documenter",
+      "command_aliases": ["documenter"],
+      "legacy_aliases": ["recorder"]
+    },
+    {
+      "id": "finaliser",
+      "display_name": "Finaliser",
+      "command_aliases": ["finaliser"],
+      "legacy_aliases": []
+    }
+  ],
+  "skills": [
+    {
+      "primary": "botbrigade",
+      "aliases": []
+    },
+    {
+      "primary": "botbrigade-plan",
+      "aliases": ["bb-plan"]
+    },
+    {
+      "primary": "botbrigade-review",
+      "aliases": ["bb-review"]
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 # Copilot Repository Guidance
 
-- This repo is a local overlay on top of upstream BotBrigade, not a replacement.
-- Prefer the repo-local `AGENTS.md` and `workflow/overview.md` for local policy.
-- Keep claims about external services honest. If a service is not wired, say so plainly.
-- Favor small, dogfoodable changes over speculative control-plane expansion.
+- This repo is the canonical public source for Codex Global Flow.
+- `BotBrigade` is the workflow name inside the package and stays the main skill command.
+- Prefer the repo-local `AGENTS.md`, `workflow/overview.md`, and `code_review.md` for policy.
+- Keep public docs honest. If an external service is not wired, say so plainly.

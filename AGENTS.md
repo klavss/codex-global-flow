@@ -1,33 +1,22 @@
 Use beginner-friendly language. Explain tradeoffs clearly and keep examples short.
 
-This repo is a local overlay for the upstream BotBrigade skill at `/Users/klavss/.agents/skills/botbrigade`.
-Do not fork or silently replace upstream BotBrigade behavior. Treat upstream BotBrigade as the source of truth for:
-
-- core role definitions
-- core gate sequence
-- write-lane ownership
-- fresh review-lane expectations
-
-This repo adds local overlay behavior for:
-
-- `Ready` intake checks before serious work starts
-- high-risk planning prompts for safety, observability, and rollout
-- review consistency via `code_review.md`
-- draft structured packet envelopes under `workflow/contracts/`
-- GitHub instruction generation from shared fragments
+This repo is the canonical public source for the Codex Global Flow package.
+Inside that package, BotBrigade is the main mission workflow.
 
 For non-trivial work in this repo:
 
 - use `$botbrigade` by default
 - keep one owner in the write lane
 - use read-only helper agents at planning and review gates when the environment permits
-- cite `workflow/overview.md` when local overlay rules matter
-- cite `code_review.md` for review behavior
+- keep the public docs, package assets, install scripts, and tests aligned
+- keep the repo public-safe: no personal absolute paths, no local-only assumptions, no fake external integrations
+- cite [workflow/overview.md](workflow/overview.md) when workflow structure matters
+- cite [code_review.md](code_review.md) for review behavior
 
-When guidance conflicts:
+If you change install surfaces:
 
-1. Upstream BotBrigade core protocol wins.
-2. This repo's overlay docs refine local behavior.
-3. Generated GitHub instruction files are downstream outputs, not the primary source.
+- update [package/install-spec.json](package/install-spec.json)
+- update [scripts/package_manager.py](scripts/package_manager.py)
+- update fake-home integration tests
 
-Do not claim that external services are configured unless the repo contains verified integration steps and successful validation evidence.
+Do not claim that a published one-line install URL exists until the repo is actually published and the docs contain the real URL.

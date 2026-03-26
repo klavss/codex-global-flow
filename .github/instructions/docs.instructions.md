@@ -6,6 +6,6 @@ applyTo: "*.md,docs/**/*.md,workflow/**/*.md"
 # Documentation Rules
 
 - Keep docs practical and easy to scan.
-- Mark workflow material as `overlay`, `draft`, or `future` when that distinction matters.
+- Present `Codex Global Flow` as the package name and `BotBrigade` as the workflow name.
 - Do not describe deferred integrations as implemented.
-- Keep examples and file paths aligned with the real repo tree.
+- Keep examples and commands aligned with the real repo tree and install behavior.

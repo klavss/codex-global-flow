@@ -2,23 +2,26 @@
 
 ## Supported In V1
 
-- Codex repo `AGENTS.md`
-- repo `code_review.md`
-- repo-local companion skills
+- canonical `botbrigade` skill bundle in this repo
+- companion skills: `botbrigade-plan`, `botbrigade-review`
+- compatibility aliases: `bb-plan`, `bb-review`
+- packaged global Codex assets under `package/codex-home/`
+- managed install and uninstall
 - generated `.github/copilot-instructions.md`
 - generated path-specific `.github/instructions/*.instructions.md`
 - local validation via `make validate`
+- fake-home install and uninstall tests
 
 ## Explicitly Deferred
 
 - CodeRabbit configuration
-- Copilot review setup in GitHub
+- GitHub Copilot review setup
 - Sentry wiring
-- OpenTelemetry exporter wiring
+- OpenTelemetry wiring
 - LaunchDarkly or Statsig setup
-- Codex automations setup
+- Codex automation setup
 - full cross-repo orchestration mode
 
 ## Why This Line Is Here
 
-The point of V1 is to prove the local operating model, not to simulate every future service.
+The point of v1 is to ship a trustworthy workflow package, not to pretend every future service is already configured.

@@ -1,11 +1,11 @@
 {
   "version": "v0",
   "packet_type": "test",
-  "task_id": "bb-v2-bootstrap",
-  "upstream_artifacts": ["Makefile", "tests/test_validate_repo.py"],
+  "task_id": "public-package-bootstrap",
+  "upstream_artifacts": ["Makefile", "tests/test_package_manager.py"],
   "test_level": "integration",
   "commands": ["make validate"],
-  "covered_behavior": ["Docs exist.", "Generator is deterministic."],
-  "break_attempts": ["Invalid packet fixtures.", "Generator drift check."],
-  "known_gaps": ["No external-service integration tests yet."]
+  "covered_behavior": ["Docs exist.", "Installer is reversible.", "Generator is deterministic."],
+  "break_attempts": ["Dry-run install.", "Install over existing config.", "Uninstall restore."],
+  "known_gaps": ["External-service setup is still manual."]
 }

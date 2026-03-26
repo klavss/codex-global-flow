@@ -1,0 +1,591 @@
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import tomllib
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+
+class PackageError(Exception):
+    pass
+
+
+def repo_root_from_here() -> Path:
+    return Path(__file__).resolve().parents[1]
+
+
+def default_data_dir(home: Path) -> Path:
+    xdg = os.environ.get("XDG_DATA_HOME")
+    if xdg:
+        return Path(xdg) / "codex-global-flow"
+    return home / ".local" / "share" / "codex-global-flow"
+
+
+def load_json(path: Path) -> dict[str, Any]:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def load_spec(repo_root: Path) -> dict[str, Any]:
+    return load_json(repo_root / "package" / "install-spec.json")
+
+
+def resolve_home_path(path_text: str, home: Path) -> Path:
+    if path_text == "~":
+        return home
+    if path_text.startswith("~/"):
+        return home / path_text[2:]
+    return Path(path_text)
+
+
+def get_source_commit(source_repo: Path) -> str | None:
+    git_dir = source_repo / ".git"
+    if not git_dir.exists():
+        return None
+    result = subprocess.run(
+        ["git", "-C", str(source_repo), "rev-parse", "HEAD"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if result.returncode != 0:
+        return None
+    return result.stdout.strip() or None
+
+
+def print_preflight(lines: list[str], dry_run: bool) -> None:
+    heading = "Dry-run preflight" if dry_run else "Install preflight"
+    print(heading)
+    print("=" * len(heading))
+    for line in lines:
+        print(line)
+
+
+def confirm_or_exit(yes: bool) -> None:
+    if yes:
+        return
+    response = input("Proceed with these changes? [y/N] ").strip().lower()
+    if response not in {"y", "yes"}:
+        raise PackageError("Install cancelled.")
+
+
+def ignore_repo_copy(_: str, names: list[str]) -> set[str]:
+    ignored = {".git", "__pycache__", ".pytest_cache", ".DS_Store"}
+    return {name for name in names if name in ignored or name.endswith(".pyc")}
+
+
+def copy_repo_tree(source_repo: Path, destination: Path) -> None:
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copytree(source_repo, destination, ignore=ignore_repo_copy, symlinks=True)
+
+
+def load_existing_manifest(manifest_path: Path) -> dict[str, Any] | None:
+    if not manifest_path.exists():
+        return None
+    return load_json(manifest_path)
+
+
+def remove_path(path: Path) -> None:
+    if path.is_symlink() or path.is_file():
+        path.unlink()
+        return
+    if path.is_dir():
+        shutil.rmtree(path)
+
+
+def backup_name_for(target: Path, home: Path) -> str:
+    try:
+        relative = target.relative_to(home)
+        name = str(relative)
+    except ValueError:
+        name = str(target)
+    return name.replace("/", "__")
+
+
+def backup_target(target: Path, backup_path: Path) -> None:
+    backup_path.parent.mkdir(parents=True, exist_ok=True)
+    if target.is_symlink():
+        os.symlink(os.readlink(target), backup_path)
+        return
+    if target.is_dir():
+        shutil.copytree(target, backup_path, symlinks=True)
+        return
+    shutil.copy2(target, backup_path)
+
+
+def restore_backup(backup_path: Path, target: Path) -> None:
+    target.parent.mkdir(parents=True, exist_ok=True)
+    if backup_path.is_symlink():
+        os.symlink(os.readlink(backup_path), target)
+        return
+    if backup_path.is_dir():
+        shutil.copytree(backup_path, target, symlinks=True)
+        return
+    shutil.copy2(backup_path, target)
+
+
+def ensure_backup(
+    target: Path,
+    backup_root: Path,
+    home: Path,
+    existing_entries: dict[str, dict[str, Any]],
+) -> str | None:
+    entry = existing_entries.get(str(target))
+    if entry:
+        backup = entry.get("backup")
+        if backup and not (Path(backup).exists() or Path(backup).is_symlink()):
+            raise PackageError(f"Recorded backup is missing for {target}: {backup}")
+        return backup
+    if not (target.exists() or target.is_symlink()):
+        return None
+    backup_path = backup_root / backup_name_for(target, home)
+    if backup_path.exists() or backup_path.is_symlink():
+        raise PackageError(f"Backup path already exists: {backup_path}")
+    backup_target(target, backup_path)
+    return str(backup_path)
+
+
+def ensure_parent(path: Path) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+
+
+def create_symlink(source: Path, target: Path) -> None:
+    ensure_parent(target)
+    if target.exists() or target.is_symlink():
+        remove_path(target)
+    os.symlink(source, target)
+
+
+def parse_toml_chunks(text: str) -> tuple[list[str], list[dict[str, Any]]]:
+    lines = text.splitlines()
+    preamble: list[str] = []
+    sections: list[dict[str, Any]] = []
+    current_header: str | None = None
+    current_lines: list[str] = []
+
+    for line in lines:
+        stripped = line.strip()
+        match = re.match(r"^\[([^\]]+)\]\s*$", stripped)
+        if match:
+            if current_header is None:
+                if current_lines:
+                    preamble.extend(current_lines)
+            else:
+                sections.append({"header": current_header, "lines": current_lines[:]})
+            current_header = match.group(1)
+            current_lines = [line]
+            continue
+        current_lines.append(line)
+
+    if current_header is None:
+        preamble.extend(current_lines)
+    else:
+        sections.append({"header": current_header, "lines": current_lines[:]})
+    return preamble, sections
+
+
+def render_toml_chunks(preamble: list[str], sections: list[dict[str, Any]]) -> str:
+    parts: list[str] = []
+    preamble_text = "\n".join(preamble).strip()
+    if preamble_text:
+        parts.append(preamble_text)
+    for section in sections:
+        section_text = "\n".join(section["lines"]).strip()
+        if section_text:
+            parts.append(section_text)
+    if not parts:
+        return ""
+    return "\n\n".join(parts).rstrip() + "\n"
+
+
+def parse_fragment_sections(fragment_text: str) -> dict[str, str]:
+    _, sections = parse_toml_chunks(fragment_text)
+    return {section["header"]: "\n".join(section["lines"]).strip() for section in sections}
+
+
+def upsert_section(sections: list[dict[str, Any]], header: str, block_text: str) -> None:
+    lines = block_text.splitlines()
+    for section in sections:
+        if section["header"] == header:
+            section["lines"] = lines[:]
+            return
+    sections.append({"header": header, "lines": lines[:]})
+
+
+def upsert_key_in_section(sections: list[dict[str, Any]], header: str, key: str, value_literal: str) -> None:
+    for section in sections:
+        if section["header"] != header:
+            continue
+        pattern = re.compile(rf"^\s*{re.escape(key)}\s*=")
+        replaced = False
+        new_lines: list[str] = []
+        for line in section["lines"]:
+            if pattern.match(line):
+                new_lines.append(f'{key} = {value_literal}')
+                replaced = True
+            else:
+                new_lines.append(line)
+        if not replaced:
+            if new_lines and new_lines[-1].strip():
+                new_lines.append("")
+            new_lines.append(f'{key} = {value_literal}')
+        section["lines"] = new_lines
+        return
+    sections.append({"header": header, "lines": [f"[{header}]", f"{key} = {value_literal}"]})
+
+
+def strip_key_from_section(sections: list[dict[str, Any]], header: str, key: str) -> None:
+    for index, section in enumerate(sections):
+        if section["header"] != header:
+            continue
+        pattern = re.compile(rf"^\s*{re.escape(key)}\s*=")
+        new_lines = [section["lines"][0]]
+        new_lines.extend(line for line in section["lines"][1:] if not pattern.match(line))
+        has_real_content = any(line.strip() and not line.strip().startswith("#") for line in new_lines[1:])
+        if has_real_content:
+            section["lines"] = new_lines
+        else:
+            sections.pop(index)
+        return
+
+
+def merge_config_text(current_text: str, fragment_text: str, managed_tables: list[str], managed_feature_keys: list[str]) -> str:
+    preamble, sections = parse_toml_chunks(current_text)
+    feature_section: dict[str, Any] | None = None
+    filtered_sections: list[dict[str, Any]] = []
+    for section in sections:
+        if section["header"] == "features":
+            feature_section = {"header": section["header"], "lines": section["lines"][:]}
+            continue
+        if section["header"] in managed_tables:
+            continue
+        filtered_sections.append(section)
+    sections = filtered_sections
+    fragment_sections = parse_fragment_sections(fragment_text)
+    for table in managed_tables:
+        block_text = fragment_sections.get(table)
+        if block_text is None:
+            raise PackageError(f"workflow config fragment missing table [{table}]")
+        upsert_section(sections, table, block_text)
+
+    feature_data = tomllib.loads(fragment_text).get("features", {})
+    if feature_section is not None:
+        sections.append(feature_section)
+    for key in managed_feature_keys:
+        if key not in feature_data:
+            raise PackageError(f"workflow config fragment missing features.{key}")
+        value = feature_data[key]
+        value_literal = "true" if value is True else "false"
+        upsert_key_in_section(sections, "features", key, value_literal)
+    return render_toml_chunks(preamble, sections)
+
+
+def strip_managed_config_text(current_text: str, managed_tables: list[str], managed_feature_keys: list[str]) -> str:
+    preamble, sections = parse_toml_chunks(current_text)
+    sections = [section for section in sections if section["header"] not in managed_tables]
+    for key in managed_feature_keys:
+        strip_key_from_section(sections, "features", key)
+    return render_toml_chunks(preamble, sections)
+
+
+def normalize_toml_shape(text: str) -> tuple[tuple[str, ...], tuple[tuple[str, tuple[str, ...]], ...]]:
+    preamble, sections = parse_toml_chunks(text)
+    normalized_preamble = tuple(line.strip() for line in preamble if line.strip())
+    normalized_sections = []
+    for section in sections:
+        normalized_lines = tuple(line.strip() for line in section["lines"] if line.strip())
+        normalized_sections.append((section["header"], normalized_lines))
+    normalized_sections.sort(key=lambda item: item[0])
+    return normalized_preamble, tuple(normalized_sections)
+
+
+def restore_managed_config_text(
+    current_text: str,
+    backup_text: str,
+    managed_tables: list[str],
+    managed_feature_keys: list[str],
+) -> str:
+    preamble, sections = parse_toml_chunks(current_text)
+    backup_sections = parse_fragment_sections(backup_text)
+    for table in managed_tables:
+        block_text = backup_sections.get(table)
+        if block_text is not None:
+            upsert_section(sections, table, block_text)
+
+    backup_data = tomllib.loads(backup_text) if backup_text.strip() else {}
+    backup_features = backup_data.get("features", {})
+    for key in managed_feature_keys:
+        if key in backup_features:
+            value = backup_features[key]
+            value_literal = "true" if value is True else "false"
+            upsert_key_in_section(sections, "features", key, value_literal)
+        else:
+            strip_key_from_section(sections, "features", key)
+    return render_toml_chunks(preamble, sections)
+
+
+def write_text(path: Path, text: str) -> None:
+    ensure_parent(path)
+    path.write_text(text, encoding="utf-8")
+
+
+def build_install_summary(home: Path, data_dir: Path, spec: dict[str, Any]) -> list[str]:
+    lines = [
+        f"Home: {home}",
+        f"Managed data dir: {data_dir}",
+        "Managed targets:",
+    ]
+    for link in spec["managed_links"]:
+        lines.append(f"- {link['target']} <- {link['source']}")
+    lines.append("- ~/.codex/config.toml <- merged workflow-owned sections and feature keys")
+    return lines
+
+
+def install(args: argparse.Namespace) -> int:
+    source_repo = Path(args.source).resolve() if args.source else repo_root_from_here()
+    if not source_repo.exists():
+        raise PackageError(f"Source repo does not exist: {source_repo}")
+
+    home = Path(args.home).resolve() if args.home else Path.home()
+    data_dir = Path(args.data_dir).resolve() if args.data_dir else default_data_dir(home)
+    managed_repo = data_dir / "repo"
+    manifest_path = data_dir / "manifest.json"
+
+    spec = load_spec(source_repo)
+    print_preflight(build_install_summary(home, data_dir, spec), dry_run=args.dry_run)
+    if args.dry_run:
+        return 0
+
+    confirm_or_exit(args.yes)
+    existing_manifest = load_existing_manifest(manifest_path)
+    existing_entries = {
+        entry["target"]: entry
+        for entry in (existing_manifest.get("entries", []) if existing_manifest else [])
+    }
+
+    if existing_manifest and existing_manifest.get("backup_root"):
+        backup_root = Path(existing_manifest["backup_root"])
+    else:
+        timestamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+        backup_root = data_dir / "backups" / timestamp
+
+    data_dir.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=str(data_dir.parent)) as tmp_dir:
+        staged_repo = Path(tmp_dir) / "repo"
+        copy_repo_tree(source_repo, staged_repo)
+        managed_spec = load_spec(staged_repo)
+        for link in managed_spec["managed_links"]:
+            source = staged_repo / link["source"]
+            if not source.exists():
+                raise PackageError(f"Managed source missing after sync: {source}")
+        staged_fragment_path = staged_repo / managed_spec["config"]["workflow_fragment"]
+        if not staged_fragment_path.exists():
+            raise PackageError(f"Workflow config fragment missing after sync: {staged_fragment_path}")
+        if managed_repo.exists():
+            shutil.rmtree(managed_repo)
+        managed_repo.parent.mkdir(parents=True, exist_ok=True)
+        staged_repo.replace(managed_repo)
+
+    managed_spec = load_spec(managed_repo)
+    resolved_links: list[dict[str, Any]] = []
+    for link in managed_spec["managed_links"]:
+        source = managed_repo / link["source"]
+        target = resolve_home_path(link["target"], home)
+        resolved_links.append({"link": link, "source": source, "target": target})
+
+    fragment_path = managed_repo / managed_spec["config"]["workflow_fragment"]
+
+    entries: list[dict[str, Any]] = []
+    config_target = home / ".codex" / "config.toml"
+    current_text = config_target.read_text(encoding="utf-8") if config_target.exists() else ""
+    fragment_text = fragment_path.read_text(encoding="utf-8")
+    merged_text = merge_config_text(
+        current_text,
+        fragment_text,
+        managed_spec["config"]["managed_tables"],
+        managed_spec["config"]["managed_feature_keys"],
+    )
+    applied_entries: list[dict[str, Any]] = []
+
+    try:
+        for resolved in resolved_links:
+            target = resolved["target"]
+            source = resolved["source"]
+            link = resolved["link"]
+            backup = ensure_backup(target, backup_root, home, existing_entries)
+            create_symlink(source, target)
+            entry = {
+                "target": str(target),
+                "source": str(source),
+                "kind": f"link:{link['kind']}",
+                "backup": backup,
+            }
+            entries.append(entry)
+            applied_entries.append(entry)
+
+        config_backup = ensure_backup(config_target, backup_root, home, existing_entries)
+        write_text(config_target, merged_text)
+        config_entry = {
+            "target": str(config_target),
+            "source": str(fragment_path),
+            "kind": "merged-config",
+            "backup": config_backup,
+        }
+        entries.append(config_entry)
+        applied_entries.append(config_entry)
+    except Exception:
+        for entry in reversed(applied_entries):
+            target = Path(entry["target"])
+            if target.exists() or target.is_symlink():
+                remove_path(target)
+            if entry.get("backup"):
+                restore_backup(Path(entry["backup"]), target)
+        if existing_manifest is None and data_dir.exists():
+            shutil.rmtree(data_dir)
+        raise
+
+    manifest = {
+        "manifest_version": managed_spec["manifest_version"],
+        "package_name": "Codex Global Flow",
+        "installed_at": datetime.now(timezone.utc).isoformat(),
+        "home": str(home),
+        "data_dir": str(data_dir),
+        "managed_repo": str(managed_repo),
+        "backup_root": str(backup_root),
+        "source_repo": str(source_repo),
+        "source_commit": get_source_commit(source_repo),
+        "config": {
+            "managed_tables": managed_spec["config"]["managed_tables"],
+            "managed_feature_keys": managed_spec["config"]["managed_feature_keys"],
+        },
+        "entries": entries,
+    }
+    data_dir.mkdir(parents=True, exist_ok=True)
+    write_text(manifest_path, json.dumps(manifest, indent=2, sort_keys=True) + "\n")
+
+    print("Install complete.")
+    print("Start a new Codex thread or restart Codex so the new global files are loaded.")
+    return 0
+
+
+def build_uninstall_summary(manifest: dict[str, Any]) -> list[str]:
+    lines = [
+        f"Managed data dir: {manifest['data_dir']}",
+        f"Managed repo: {manifest['managed_repo']}",
+        "Targets to restore or remove:",
+    ]
+    for entry in manifest["entries"]:
+        backup = entry.get("backup")
+        action = "restore backup" if backup else "remove managed file"
+        lines.append(f"- {entry['target']} ({action})")
+    return lines
+
+
+def uninstall(args: argparse.Namespace) -> int:
+    home = Path(args.home).resolve() if args.home else Path.home()
+    data_dir = Path(args.data_dir).resolve() if args.data_dir else default_data_dir(home)
+    manifest_path = data_dir / "manifest.json"
+    manifest = load_existing_manifest(manifest_path)
+    if manifest is None:
+        raise PackageError(f"No install manifest found at {manifest_path}")
+
+    print_preflight(build_uninstall_summary(manifest), dry_run=args.dry_run)
+    if args.dry_run:
+        return 0
+
+    for entry in manifest["entries"]:
+        backup = entry.get("backup")
+        if backup and not (Path(backup).exists() or Path(backup).is_symlink()):
+            raise PackageError(f"Recorded backup is missing for {entry['target']}: {backup}")
+
+    confirm_or_exit(args.yes)
+    for entry in manifest["entries"]:
+        target = Path(entry["target"])
+        if entry["kind"] == "merged-config":
+            if target.exists():
+                current_text = target.read_text(encoding="utf-8")
+                current_stripped = strip_managed_config_text(
+                    current_text,
+                    manifest["config"]["managed_tables"],
+                    manifest["config"]["managed_feature_keys"],
+                )
+                backup = entry.get("backup")
+                if backup:
+                    backup_text = Path(backup).read_text(encoding="utf-8")
+                    backup_stripped = strip_managed_config_text(
+                        backup_text,
+                        manifest["config"]["managed_tables"],
+                        manifest["config"]["managed_feature_keys"],
+                    )
+                    if normalize_toml_shape(current_stripped) == normalize_toml_shape(backup_stripped):
+                        final_text = backup_text
+                    else:
+                        final_text = restore_managed_config_text(
+                            current_stripped,
+                            backup_text,
+                            manifest["config"]["managed_tables"],
+                            manifest["config"]["managed_feature_keys"],
+                        )
+                else:
+                    final_text = current_stripped
+                if final_text.strip():
+                    write_text(target, final_text)
+                else:
+                    remove_path(target)
+            elif entry.get("backup"):
+                restore_backup(Path(entry["backup"]), target)
+            continue
+
+        if target.exists() or target.is_symlink():
+            remove_path(target)
+        backup = entry.get("backup")
+        if backup:
+            restore_backup(Path(backup), target)
+
+    if data_dir.exists():
+        shutil.rmtree(data_dir)
+    print("Uninstall complete.")
+    return 0
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description="Install or uninstall Codex Global Flow.")
+    subparsers = parser.add_subparsers(dest="command", required=True)
+
+    install_parser = subparsers.add_parser("install", help="Install Codex Global Flow.")
+    install_parser.add_argument("--source", help="Path to the source repo checkout.")
+    install_parser.add_argument("--home", help="Override HOME for testing.")
+    install_parser.add_argument("--data-dir", help="Override managed data dir for testing.")
+    install_parser.add_argument("--dry-run", action="store_true", help="Print planned changes only.")
+    install_parser.add_argument("--yes", action="store_true", help="Skip confirmation prompts.")
+
+    uninstall_parser = subparsers.add_parser("uninstall", help="Uninstall Codex Global Flow.")
+    uninstall_parser.add_argument("--home", help="Override HOME for testing.")
+    uninstall_parser.add_argument("--data-dir", help="Override managed data dir for testing.")
+    uninstall_parser.add_argument("--dry-run", action="store_true", help="Print planned changes only.")
+    uninstall_parser.add_argument("--yes", action="store_true", help="Skip confirmation prompts.")
+
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    if args.command == "install":
+        return install(args)
+    return uninstall(args)
+
+
+if __name__ == "__main__":
+    try:
+        raise SystemExit(main())
+    except PackageError as exc:
+        print(f"PACKAGE ERROR: {exc}", file=sys.stderr)
+        raise SystemExit(1)

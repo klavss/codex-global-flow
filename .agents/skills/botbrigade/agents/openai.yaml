@@ -1,0 +1,24 @@
+interface:
+  display_name: "BotBrigade"
+  short_description: "Gate-driven coding with one owner, read-only review lanes, and evidence-based ship calls"
+  default_prompt: "Use $botbrigade for this non-trivial software task. Keep one owner in the write lane, run the Ready gate before plan acceptance, capture the raw request, refine it into an execution brief when needed before planning, explicitly spawn `plan_critic`, `docs_researcher`, and `test_designer` at the planning gate, then `pr_explorer` and `reviewer` at review gates, re-run `docs_researcher` when framework, API, version, build, infra, or tool assumptions changed, prefer repo-local `.botbrigade/` working memory, and finish with an evidence-based ship decision."
+
+policy:
+  allow_implicit_invocation: true
+
+dependencies:
+  tools:
+    - type: "mcp"
+      value: "openaiDeveloperDocs"
+      description: "Official OpenAI Developer Docs MCP server"
+      transport: "streamable_http"
+      url: "https://developers.openai.com/mcp"
+    - type: "mcp"
+      value: "context7"
+      description: "Optional library documentation MCP server"
+      transport: "stdio"
+    - type: "mcp"
+      value: "sentry"
+      description: "Optional Sentry MCP server"
+      transport: "streamable_http"
+      url: "https://mcp.sentry.dev/mcp"
