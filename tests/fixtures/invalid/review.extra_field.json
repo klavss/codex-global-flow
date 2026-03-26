@@ -1,0 +1,12 @@
+{
+  "version": "v0",
+  "packet_type": "review",
+  "task_id": "bad-review",
+  "upstream_artifacts": [],
+  "change_summary": "Has an unexpected field.",
+  "review_scope": [],
+  "findings": [],
+  "residual_risks": [],
+  "source_refs": [],
+  "unexpected": true
+}

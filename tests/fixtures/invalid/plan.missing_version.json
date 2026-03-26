@@ -1,0 +1,12 @@
+{
+  "packet_type": "plan",
+  "task_id": "bad-plan",
+  "upstream_artifacts": [],
+  "goal": "Missing version field.",
+  "accepted_brief": "This fixture should fail.",
+  "changed_surface": [],
+  "risks": [],
+  "acceptance_criteria": [],
+  "open_questions": [],
+  "source_refs": []
+}

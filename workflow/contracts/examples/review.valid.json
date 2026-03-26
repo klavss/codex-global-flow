@@ -1,0 +1,11 @@
+{
+  "version": "v0",
+  "packet_type": "review",
+  "task_id": "bb-v2-bootstrap",
+  "upstream_artifacts": ["code_review.md", "README.md"],
+  "change_summary": "Added local overlay docs, draft contracts, and generator tooling.",
+  "review_scope": ["AGENTS.md", "workflow/", "scripts/"],
+  "findings": [],
+  "residual_risks": ["Draft packet shapes may still change after dogfooding."],
+  "source_refs": ["code_review.md", "workflow/contracts/README.md"]
+}

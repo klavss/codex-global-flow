@@ -1,0 +1,11 @@
+{
+  "version": "v0",
+  "packet_type": "final",
+  "task_id": "bb-v2-bootstrap",
+  "upstream_artifacts": ["docs/roadmap.md", "docs/future-integrations.md"],
+  "verdict": "ship-with-known-risk",
+  "blockers": [],
+  "residual_risks": ["External services still need manual setup."],
+  "follow_up": ["Pilot one external reviewer.", "Dogfood packet drafts on real tasks."],
+  "source_refs": ["docs/roadmap.md", "docs/future-integrations.md"]
+}

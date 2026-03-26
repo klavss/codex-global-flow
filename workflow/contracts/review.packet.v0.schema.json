@@ -1,0 +1,26 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "packet_type",
+    "task_id",
+    "upstream_artifacts",
+    "change_summary",
+    "review_scope",
+    "findings",
+    "residual_risks",
+    "source_refs"
+  ],
+  "properties": {
+    "version": { "type": "string", "const": "v0" },
+    "packet_type": { "type": "string", "const": "review" },
+    "task_id": { "type": "string" },
+    "upstream_artifacts": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+    "change_summary": { "type": "string" },
+    "review_scope": { "type": "array", "items": { "type": "string" } },
+    "findings": { "type": "array", "items": { "type": "string" } },
+    "residual_risks": { "type": "array", "items": { "type": "string" } },
+    "source_refs": { "type": "array", "items": { "type": "string" } }
+  }
+}

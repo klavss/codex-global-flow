@@ -1,0 +1,11 @@
+{
+  "version": "v0",
+  "packet_type": "test",
+  "task_id": "bb-v2-bootstrap",
+  "upstream_artifacts": ["Makefile", "tests/test_validate_repo.py"],
+  "test_level": "integration",
+  "commands": ["make validate"],
+  "covered_behavior": ["Docs exist.", "Generator is deterministic."],
+  "break_attempts": ["Invalid packet fixtures.", "Generator drift check."],
+  "known_gaps": ["No external-service integration tests yet."]
+}
