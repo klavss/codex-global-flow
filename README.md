@@ -72,11 +72,19 @@ From a local checkout:
 ./scripts/install.sh --source "$(pwd)"
 ```
 
-For a published repo, the same install path works from a temporary clone:
+For the public GitHub repo, the same install path works from a temporary clone:
 
 ```bash
 tmpdir="$(mktemp -d)" && \
-git clone "<repo-url>" "$tmpdir/codex-global-flow" && \
+git clone --depth=1 "https://github.com/klavss/codex-global-flow.git" "$tmpdir/codex-global-flow" && \
+"$tmpdir/codex-global-flow/scripts/install.sh" --source "$tmpdir/codex-global-flow"
+```
+
+If you prefer GitHub CLI, you can clone the same repo with:
+
+```bash
+tmpdir="$(mktemp -d)" && \
+gh repo clone "klavss/codex-global-flow" "$tmpdir/codex-global-flow" && \
 "$tmpdir/codex-global-flow/scripts/install.sh" --source "$tmpdir/codex-global-flow"
 ```
 
@@ -90,10 +98,10 @@ If you changed `XDG_DATA_HOME` since install, use the original data dir or pass 
 
 Full install details live in [INSTALL.md](INSTALL.md).
 
-Before the first public push:
+Before wider public rollout:
 
-- replace `<repo-url>` in the docs with the real hosted repo URL
 - add the license you want to publish under
+- test install and uninstall once from a fresh temp environment
 
 ## What Install Changes
 

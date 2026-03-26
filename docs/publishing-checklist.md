@@ -1,13 +1,13 @@
 # Publishing Checklist
 
-Use this before making the repo public.
+Use this before calling the public repo ready for broader sharing.
 
 ## Required
 
 1. Choose a license.
    A public repo without a license is still legally restrictive by default.
-2. Create the hosted repo and set the real remote.
-3. Replace every `<repo-url>` placeholder in [README.md](../README.md) and [INSTALL.md](../INSTALL.md).
+2. Create the hosted repo, set the real remote, and push `main`.
+3. Verify the install examples in [README.md](../README.md) and [INSTALL.md](../INSTALL.md) point at the live hosted repo.
 4. Run `make validate`.
 5. Test install and uninstall once from a fresh temp directory.
 

@@ -16,11 +16,19 @@ If you already cloned this repo:
 
 ## Install From A Published Repo
 
-Once this repo is published, anyone can install it from a temporary clone:
+Anyone can install it from a temporary clone of the public GitHub repo:
 
 ```bash
 tmpdir="$(mktemp -d)" && \
-git clone "<repo-url>" "$tmpdir/codex-global-flow" && \
+git clone --depth=1 "https://github.com/klavss/codex-global-flow.git" "$tmpdir/codex-global-flow" && \
+"$tmpdir/codex-global-flow/scripts/install.sh" --source "$tmpdir/codex-global-flow"
+```
+
+If you already use GitHub CLI, this works too:
+
+```bash
+tmpdir="$(mktemp -d)" && \
+gh repo clone "klavss/codex-global-flow" "$tmpdir/codex-global-flow" && \
 "$tmpdir/codex-global-flow/scripts/install.sh" --source "$tmpdir/codex-global-flow"
 ```
 
