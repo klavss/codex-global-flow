@@ -304,7 +304,26 @@ def strip_key_from_section(sections: list[dict[str, Any]], header: str, key: str
         return
 
 
-def merge_config_text(current_text: str, fragment_text: str, managed_tables: list[str], managed_feature_keys: list[str]) -> str:
+def feature_value_literal(value: Any) -> str:
+    if value is True:
+        return "true"
+    if value is False:
+        return "false"
+    raise PackageError(f"Unsupported feature value in workflow config: {value!r}")
+
+
+def merge_config_text(
+    current_text: str,
+    fragment_text: str,
+    managed_tables: list[str],
+    managed_feature_keys: list[str],
+    obsolete_tables: list[str] | None = None,
+    obsolete_feature_keys: list[str] | None = None,
+    obsolete_restore_text: str = "",
+) -> str:
+    obsolete_tables = obsolete_tables or []
+    obsolete_feature_keys = obsolete_feature_keys or []
+    filtered_headers = set(managed_tables) | set(obsolete_tables)
     preamble, sections = parse_toml_chunks(current_text)
     feature_section: dict[str, Any] | None = None
     filtered_sections: list[dict[str, Any]] = []
@@ -312,7 +331,7 @@ def merge_config_text(current_text: str, fragment_text: str, managed_tables: lis
         if section["header"] == "features":
             feature_section = {"header": section["header"], "lines": section["lines"][:]}
             continue
-        if section["header"] in managed_tables:
+        if section["header"] in filtered_headers:
             continue
         filtered_sections.append(section)
     sections = filtered_sections
@@ -324,14 +343,26 @@ def merge_config_text(current_text: str, fragment_text: str, managed_tables: lis
         upsert_section(sections, table, block_text)
 
     feature_data = tomllib.loads(fragment_text).get("features", {})
+    restore_data = tomllib.loads(obsolete_restore_text) if obsolete_restore_text.strip() else {}
+    restore_sections = parse_fragment_sections(obsolete_restore_text) if obsolete_restore_text.strip() else {}
     if feature_section is not None:
         sections.append(feature_section)
+    for key in set(managed_feature_keys) | set(obsolete_feature_keys):
+        strip_key_from_section(sections, "features", key)
+    for table in obsolete_tables:
+        block_text = restore_sections.get(table)
+        if block_text is not None:
+            upsert_section(sections, table, block_text)
+    restore_features = restore_data.get("features", {})
+    for key in obsolete_feature_keys:
+        if key in managed_feature_keys:
+            continue
+        if key in restore_features:
+            upsert_key_in_section(sections, "features", key, feature_value_literal(restore_features[key]))
     for key in managed_feature_keys:
         if key not in feature_data:
             raise PackageError(f"workflow config fragment missing features.{key}")
-        value = feature_data[key]
-        value_literal = "true" if value is True else "false"
-        upsert_key_in_section(sections, "features", key, value_literal)
+        upsert_key_in_section(sections, "features", key, feature_value_literal(feature_data[key]))
     return render_toml_chunks(preamble, sections)
 
 
@@ -388,6 +419,52 @@ def has_managed_config(spec: dict[str, Any]) -> bool:
     return bool(spec["config"]["managed_tables"] or spec["config"]["managed_feature_keys"])
 
 
+def validate_recorded_backup(entry: dict[str, Any]) -> None:
+    backup = entry.get("backup")
+    if backup and not (Path(backup).exists() or Path(backup).is_symlink()):
+        raise PackageError(f"Recorded backup is missing for {entry['target']}: {backup}")
+
+
+def restore_managed_link(entry: dict[str, Any]) -> None:
+    target = Path(entry["target"])
+    source = Path(entry["source"])
+    if target.exists() or target.is_symlink():
+        remove_path(target)
+    if not source.exists():
+        raise PackageError(f"Managed source is missing while restoring {target}: {source}")
+    create_symlink(source, target)
+
+
+def retire_obsolete_entry(entry: dict[str, Any]) -> None:
+    target = Path(entry["target"])
+    if target.exists() or target.is_symlink():
+        remove_path(target)
+    backup = entry.get("backup")
+    if backup:
+        restore_backup(Path(backup), target)
+
+
+def restore_failed_install_entry(entry: dict[str, Any], existing_entries: dict[str, dict[str, Any]]) -> None:
+    target = Path(entry["target"])
+    if target.exists() or target.is_symlink():
+        remove_path(target)
+
+    backup = entry.get("backup")
+    if backup:
+        restore_backup(Path(backup), target)
+        return
+
+    if entry["kind"] == "merged-config":
+        previous_text = entry.get("previous_text")
+        if previous_text:
+            write_text(target, previous_text)
+        return
+
+    previous_entry = existing_entries.get(entry["target"])
+    if previous_entry is not None:
+        restore_managed_link(previous_entry)
+
+
 def build_install_summary(home: Path, data_dir: Path, spec: dict[str, Any], profile: str) -> list[str]:
     definition = profile_definition(profile)
     lines = [
@@ -434,8 +511,10 @@ def install(args: argparse.Namespace) -> int:
         backup_root = data_dir / "backups" / timestamp
 
     data_dir.parent.mkdir(parents=True, exist_ok=True)
+    previous_repo: Path | None = None
     with tempfile.TemporaryDirectory(dir=str(data_dir.parent)) as tmp_dir:
         staged_repo = Path(tmp_dir) / "repo"
+        previous_repo_candidate = Path(tmp_dir) / "previous-repo"
         copy_repo_tree(source_repo, staged_repo)
         managed_spec = select_profile_spec(load_spec(staged_repo), profile)
         for link in managed_spec["managed_links"]:
@@ -447,7 +526,8 @@ def install(args: argparse.Namespace) -> int:
             if not staged_fragment_path.exists():
                 raise PackageError(f"Workflow config fragment missing after sync: {staged_fragment_path}")
         if managed_repo.exists():
-            shutil.rmtree(managed_repo)
+            managed_repo.replace(previous_repo_candidate)
+            previous_repo = previous_repo_candidate
         managed_repo.parent.mkdir(parents=True, exist_ok=True)
         staged_repo.replace(managed_repo)
 
@@ -457,11 +537,42 @@ def install(args: argparse.Namespace) -> int:
         source = managed_repo / link["source"]
         target = resolve_home_path(link["target"], home)
         resolved_links.append({"link": link, "source": source, "target": target})
+    resolved_targets = {str(item["target"]) for item in resolved_links}
 
     fragment_path = managed_repo / managed_spec["config"]["workflow_fragment"]
 
     entries: list[dict[str, Any]] = []
     applied_entries: list[dict[str, Any]] = []
+    retired_entries: list[dict[str, Any]] = []
+    obsolete_entries: list[dict[str, Any]] = []
+    obsolete_tables: list[str] = []
+    obsolete_feature_keys: list[str] = []
+    obsolete_restore_text = ""
+
+    config_target = home / ".codex" / "config.toml"
+    if existing_manifest:
+        previous_config = existing_manifest.get("config", {})
+        obsolete_tables = [
+            table
+            for table in previous_config.get("managed_tables", [])
+            if table not in managed_spec["config"]["managed_tables"]
+        ]
+        obsolete_feature_keys = [
+            key
+            for key in previous_config.get("managed_feature_keys", [])
+            if key not in managed_spec["config"]["managed_feature_keys"]
+        ]
+        for entry in existing_manifest.get("entries", []):
+            if entry["kind"] == "merged-config":
+                validate_recorded_backup(entry)
+                if entry.get("target") == str(config_target) and (obsolete_tables or obsolete_feature_keys):
+                    backup = entry.get("backup")
+                    if backup:
+                        obsolete_restore_text = Path(backup).read_text(encoding="utf-8")
+                continue
+            if entry["target"] not in resolved_targets:
+                validate_recorded_backup(entry)
+                obsolete_entries.append(entry)
 
     try:
         for resolved in resolved_links:
@@ -480,7 +591,6 @@ def install(args: argparse.Namespace) -> int:
             applied_entries.append(entry)
 
         if has_managed_config(managed_spec):
-            config_target = home / ".codex" / "config.toml"
             current_text = config_target.read_text(encoding="utf-8") if config_target.exists() else ""
             fragment_text = fragment_path.read_text(encoding="utf-8")
             merged_text = merge_config_text(
@@ -488,6 +598,9 @@ def install(args: argparse.Namespace) -> int:
                 fragment_text,
                 managed_spec["config"]["managed_tables"],
                 managed_spec["config"]["managed_feature_keys"],
+                obsolete_tables=obsolete_tables,
+                obsolete_feature_keys=obsolete_feature_keys,
+                obsolete_restore_text=obsolete_restore_text,
             )
             config_backup = ensure_backup(config_target, backup_root, home, existing_entries)
             write_text(config_target, merged_text)
@@ -496,39 +609,47 @@ def install(args: argparse.Namespace) -> int:
                 "source": str(fragment_path),
                 "kind": "merged-config",
                 "backup": config_backup,
+                "previous_text": current_text,
             }
             entries.append(config_entry)
             applied_entries.append(config_entry)
+
+        for entry in obsolete_entries:
+            retire_obsolete_entry(entry)
+            retired_entries.append(entry)
+        manifest = {
+            "manifest_version": managed_spec["manifest_version"],
+            "package_name": definition["package_name"],
+            "install_profile": profile,
+            "installed_at": datetime.now(timezone.utc).isoformat(),
+            "home": str(home),
+            "data_dir": str(data_dir),
+            "managed_repo": str(managed_repo),
+            "backup_root": str(backup_root),
+            "source_repo": str(source_repo),
+            "source_commit": get_source_commit(source_repo),
+            "config": {
+                "managed_tables": managed_spec["config"]["managed_tables"],
+                "managed_feature_keys": managed_spec["config"]["managed_feature_keys"],
+            },
+            "entries": entries,
+        }
+        data_dir.mkdir(parents=True, exist_ok=True)
+        write_text(manifest_path, json.dumps(manifest, indent=2, sort_keys=True) + "\n")
+        if previous_repo and previous_repo.exists():
+            shutil.rmtree(previous_repo)
     except Exception:
+        if previous_repo and previous_repo.exists():
+            if managed_repo.exists():
+                shutil.rmtree(managed_repo)
+            previous_repo.replace(managed_repo)
         for entry in reversed(applied_entries):
-            target = Path(entry["target"])
-            if target.exists() or target.is_symlink():
-                remove_path(target)
-            if entry.get("backup"):
-                restore_backup(Path(entry["backup"]), target)
+            restore_failed_install_entry(entry, existing_entries)
+        for entry in reversed(retired_entries):
+            restore_managed_link(entry)
         if existing_manifest is None and data_dir.exists():
             shutil.rmtree(data_dir)
         raise
-
-    manifest = {
-        "manifest_version": managed_spec["manifest_version"],
-        "package_name": definition["package_name"],
-        "install_profile": profile,
-        "installed_at": datetime.now(timezone.utc).isoformat(),
-        "home": str(home),
-        "data_dir": str(data_dir),
-        "managed_repo": str(managed_repo),
-        "backup_root": str(backup_root),
-        "source_repo": str(source_repo),
-        "source_commit": get_source_commit(source_repo),
-        "config": {
-            "managed_tables": managed_spec["config"]["managed_tables"],
-            "managed_feature_keys": managed_spec["config"]["managed_feature_keys"],
-        },
-        "entries": entries,
-    }
-    data_dir.mkdir(parents=True, exist_ok=True)
-    write_text(manifest_path, json.dumps(manifest, indent=2, sort_keys=True) + "\n")
 
     print("Install complete.")
     print("Start a new Codex thread or restart Codex so the new global files are loaded.")

@@ -1,3 +1,4 @@
+# Local scratch only. Canonical task memory lives under docs/execution/.
 .botbrigade/
 CURRENT_WORK.md
 .DS_Store

@@ -1,0 +1,83 @@
+# Repo-scoped Codex configuration for Workflow V2.
+# This loads only when the repository is trusted.
+# Relative paths resolve from this `.codex/` directory.
+
+review_model = "gpt-5.4"
+plan_mode_reasoning_effort = "high"
+
+[agents]
+max_depth = 1
+max_threads = 6
+
+[agents.planner]
+description = "Read-only Gate 1 planning helper for turning the request into a resumable plan with evidence and ADR triggers."
+config_file = "agents/planner.toml"
+nickname_candidates = ["Planner", "Plan Lane"]
+
+[agents.clean_slate_reviewer]
+description = "Read-only clean-slate reviewer for Gate 2 challenge work, blind-spot hunting, and reopen decisions."
+config_file = "agents/clean_slate_reviewer.toml"
+nickname_candidates = ["Fresh Eyes", "Challenger"]
+
+[agents.architecture_reviewer]
+description = "Read-only Gate 3 reviewer for boundaries, control surfaces, compatibility, reversibility, and ADR-worthy decisions."
+config_file = "agents/architecture_reviewer.toml"
+nickname_candidates = ["Architect", "Boundary Reviewer"]
+
+[agents.implementation_worker]
+description = "Optional bounded write-lane worker for one explicitly assigned implementation slice under owner control."
+config_file = "agents/implementation_worker.toml"
+nickname_candidates = ["Builder", "Worker"]
+
+[agents.code_reviewer]
+description = "Read-only reviewer for correctness, regressions, maintainability, and merge-readiness against the accepted plan."
+config_file = "agents/code_reviewer.toml"
+nickname_candidates = ["Reviewer", "Auditor"]
+
+[agents.qa_reviewer]
+description = "Read-only QA lane for validation design, behavior matrices, failure surfaces, rollback checks, and proof gaps."
+config_file = "agents/qa_reviewer.toml"
+nickname_candidates = ["QA", "Breaker"]
+
+[agents.docs_researcher]
+description = "Read-only docs researcher that verifies current APIs, tooling, and Codex guidance against primary sources."
+config_file = "agents/docs_researcher.toml"
+nickname_candidates = ["Docs", "Researcher"]
+
+[agents.context_keeper]
+description = "Read-only continuity helper for resumability, handoff packets, stale execution docs, and next-step clarity."
+config_file = "agents/context_keeper.toml"
+nickname_candidates = ["Context", "Keeper"]
+
+[agents.workflow_steward]
+description = "Read-only post-task workflow steward for repeated waivers, drift patterns, and process-improvement follow-up."
+config_file = "agents/workflow_steward.toml"
+nickname_candidates = ["Steward", "Workflow Steward"]
+
+[[skills.config]]
+path = "../.agents/skills/botbrigade"
+enabled = true
+
+[[skills.config]]
+path = "../.agents/skills/botbrigade-plan"
+enabled = true
+
+[[skills.config]]
+path = "../.agents/skills/botbrigade-review"
+enabled = true
+
+[mcp_servers.openaiDeveloperDocs]
+url = "https://developers.openai.com/mcp"
+required = false
+startup_timeout_sec = 20
+
+[mcp_servers.context7]
+command = "npx"
+args = ["-y", "@upstash/context7-mcp"]
+env_vars = ["CONTEXT7_API_KEY"]
+required = false
+startup_timeout_sec = 20
+
+[features]
+multi_agent = true
+codex_hooks = true

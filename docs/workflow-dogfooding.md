@@ -1,0 +1,36 @@
+# Workflow V2 Dogfooding
+
+Workflow V2 should be tested on real task shapes, not only explained.
+
+## Dogfooding Plan
+
+Test the workflow on at least these three shapes:
+
+| Scenario | Tier | What we want to learn |
+| --- | --- | --- |
+| trivial task | `T0` | the workflow stays light and does not force packet overhead |
+| normal multi-file task | `T1` | plan, proof, and review gates stay practical |
+| high-risk architecture-sensitive task | `T2` | ADR, rollback, release hygiene, and review gates hold their line |
+
+## Executed Simulation Results
+
+Executed on `2026-04-03` through the workflow guard and integrity suite.
+
+| Scenario | Evidence | Result |
+| --- | --- | --- |
+| `T0` trivial task | `WorkflowEnforcementTests.test_preflight_is_light_for_t0_without_packet` | `passed` |
+| `T1` normal multi-file task | `WorkflowEnforcementTests.test_preflight_uses_top_level_packet_when_branch_task_packet_does_not_exist` and `test_commit_warns_for_t1_behavior_change_without_test_report` | `passed` |
+| `T2` architecture-sensitive task | `WorkflowEnforcementTests.test_commit_blocks_for_t2_control_surface_change_without_adr`, `test_ship_blocks_when_t2_closeout_artifacts_are_missing`, and `test_ship_passes_for_complete_t2_packet` | `passed` |
+
+## What The Simulations Confirmed
+
+- `T0` can stay lightweight without a forced tracked packet.
+- `T1` still expects a resumable packet and evidence before closeout.
+- `T2` still blocks when ADR, review, test, or release hygiene is missing.
+- A complete `T2` packet can pass the final ship gate cleanly.
+
+## Next Real-World Dogfood Steps
+
+1. Run one real `T1` multi-file feature slice in a fresh worktree packet.
+2. Run the future install-bridge redesign as a real `T2` worktree slice with ADR, rollback notes, and recurring audit follow-up.
+3. After two or three real slices, decide which recurring audits should stay optional and which should become strongly recommended.
