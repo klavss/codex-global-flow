@@ -158,6 +158,31 @@ If external libraries or framework features matter, note:
 - which APIs or patterns are being relied on
 - which official docs should be checked by later roles
 
+### Control Surface Rubric
+
+Add new config, flags, or knobs only when they create real value.
+
+Good reasons:
+
+- operators need to enable, disable, or tune behavior safely
+- environments legitimately need different values
+- rollout, rollback, comparison, or migration needs a controllable lever
+- tests can drive behavior through the same public control surface used in production
+
+Weak reasons:
+
+- avoiding a product or design decision
+- hiding a one-off branch behind a flag
+- exposing a private implementation detail that should stay internal
+- keeping a temporary lever with no owner or removal plan
+
+When config is added, record:
+
+- who owns it
+- what the default is
+- whether it is permanent or temporary
+- what would allow it to be removed later
+
 ## Plan Reviewer Toolkit
 
 Plan Reviewer should use these challenge lenses:
@@ -220,6 +245,24 @@ If using unfamiliar or version-sensitive framework behavior:
 - verify the official docs before coding
 - do not rely on memory when behavior may have changed
 
+### Testability Extraction Rule
+
+When framework-heavy code is hard to prove cleanly:
+
+- separate pure branching, mapping, validation, normalization, or policy decisions from framework glue when practical
+- keep adapters thin at I/O, framework, and network boundaries
+- prefer simple data-in or data-out seams over deep abstraction trees
+- do not invent ceremonial layers when one good integration test already gives stronger confidence
+
+### Config Discipline Rule
+
+If a new control surface is introduced:
+
+- reuse existing config surfaces before inventing new ones
+- pick a predictable default
+- keep the scope narrow and the name clear
+- remove dead flags quickly after rollout or migration
+
 ### Slice Checklist
 
 Before handing a slice off:
@@ -278,6 +321,20 @@ Always record:
 - why the chosen test level is sufficient
 - what break attempts were made and what they revealed
 
+### Hard-To-Test Signal
+
+Treat these as signs the code shape may need attention:
+
+- tests require brittle framework setup for mostly pure branching
+- mocks are mirroring private implementation details instead of public behavior
+- small policy changes require editing many unrelated tests
+
+When this happens, ask whether:
+
+- pure logic should be extracted into a smaller module
+- the boundary should be tested at a different level
+- the control surface should be simpler or more explicit
+
 ## Reviewer Toolkit
 
 Reviewer should review through these fixed lenses:
@@ -313,6 +370,15 @@ Update changelog or release notes when:
 - migration steps matter
 
 Return `none required` only after checking each trigger explicitly.
+
+### Commit Story Checklist
+
+Check whether:
+
+- each commit maps to one coherent slice
+- commit messages explain intent, not only touched files
+- mixed commits are called out when a clean split was not practical
+- config, migration notes, changelog entries, and release notes tell the same story as the commits
 
 ## Finaliser Toolkit
 

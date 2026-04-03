@@ -1,13 +1,6 @@
 PYTHON ?= python3
 
-.PHONY: generate check-generated validate
+.PHONY: test
 
-generate:
-	$(PYTHON) scripts/generate_instructions.py
-
-check-generated:
-	$(PYTHON) scripts/generate_instructions.py --check
-
-validate:
-	$(PYTHON) scripts/validate_repo.py
+test:
 	$(PYTHON) -m unittest discover -s tests -p 'test_*.py'

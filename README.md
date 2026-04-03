@@ -1,78 +1,43 @@
 # Codex Global Flow
 
-Codex Global Flow is a public, installable workflow kit for Codex users who want a stronger end-to-end engineering system without giving up Codex as the main coding surface.
+Codex Global Flow is a small workflow package for Codex.
 
-Inside the package, **BotBrigade** is the main mission workflow:
+It has two entry points:
 
-- one owner in the write lane
-- explicit planning and review gates
-- fresh read-only helper agents for critique and review
-- real validation before forward motion
-- honest release and residual-risk calls
+- the full global flow
+- the BotBrigade skill bundle on its own
 
-## Why This Exists
-
-Codex is excellent at implementation and judgment-heavy work. What many teams still lack is a reusable operating system around it:
-
-- stronger intake and readiness checks
-- cleaner plan and review handoffs
-- consistent review behavior
-- safer install and rollback behavior
-- better public documentation for how the workflow works
-
-Codex Global Flow packages those pieces so they can be reused across many repositories.
-
-## How It Works
-
-The framework has four main layers:
-
-1. `~/.codex/AGENTS.md`
-   This is the always-on global guidance Codex reads before repo-local instructions.
-2. `~/.codex/config.toml` plus `~/.codex/agents/*.toml`
-   This enables the BotBrigade helper agents and the minimum feature flags they need.
-3. `~/.agents/skills/*`
-   This installs the main `botbrigade` skill and its companion skills.
-4. Repo-local docs and checks
-   This repo also ships review guidance, packet drafts, generated GitHub instructions, and validation tooling.
-
-## Role Glossary
-
-These are the public role names used in docs and examples:
-
-- `Lead`: owns the run from intake to closeout
-- `Planner`: turns the task into an executable plan
-- `Plan Reviewer`: attacks the framing and the plan before implementation
-- `Builder`: writes production code in meaningful slices
-- `Validator`: proves the slice with tests or explicit validation
-- `Reviewer`: audits correctness, regressions, and incompleteness
-- `Documenter`: aligns docs, changelog, and release notes with reality
-- `Finaliser`: makes the final ship-or-hold call
-
-Legacy BotBrigade role words are still accepted as compatibility aliases. See [docs/migration-and-compatibility.md](docs/migration-and-compatibility.md).
-
-## Skill Surface
-
-- `$botbrigade`
-  Main end-to-end workflow for non-trivial software work.
-- `$botbrigade-plan`
-  Planning-only BotBrigade run that stops before implementation.
-- `$botbrigade-review`
-  Review-only BotBrigade run for a diff, branch, plan, docs set, or finished change.
-
-Compatibility aliases are also installed:
-
-- `$bb-plan`
-- `$bb-review`
+BotBrigade is the core workflow. The full package adds the always-on global guidance, helper-agent wiring, and managed install or uninstall flow around it.
 
 ## Install
 
-From a local checkout:
+### Prerequisites
+
+- `python3`
+- `git`
+- a working Codex install
+
+### Full Global Install
+
+If you already downloaded or cloned the repo:
 
 ```bash
 ./scripts/install.sh --source "$(pwd)"
 ```
 
-For the public GitHub repo, the same install path works from a temporary clone:
+Skip the confirmation prompt:
+
+```bash
+./scripts/install.sh --source "$(pwd)" --yes
+```
+
+Dry run:
+
+```bash
+./scripts/install.sh --source "$(pwd)" --dry-run
+```
+
+Install from GitHub:
 
 ```bash
 tmpdir="$(mktemp -d)" && \
@@ -80,34 +45,153 @@ git clone --depth=1 "https://github.com/klavss/codex-global-flow.git" "$tmpdir/c
 "$tmpdir/codex-global-flow/scripts/install.sh" --source "$tmpdir/codex-global-flow"
 ```
 
-If you prefer GitHub CLI, you can clone the same repo with:
+### Full Global Uninstall
 
-```bash
-tmpdir="$(mktemp -d)" && \
-gh repo clone "klavss/codex-global-flow" "$tmpdir/codex-global-flow" && \
-"$tmpdir/codex-global-flow/scripts/install.sh" --source "$tmpdir/codex-global-flow"
-```
-
-Uninstall:
+After install, the managed repo copy contains the uninstaller:
 
 ```bash
 "${XDG_DATA_HOME:-$HOME/.local/share}/codex-global-flow/repo/scripts/uninstall.sh"
 ```
 
-If you changed `XDG_DATA_HOME` since install, use the original data dir or pass `--data-dir` to the uninstaller.
+With auto-confirm:
 
-Full install details live in [INSTALL.md](INSTALL.md).
+```bash
+"${XDG_DATA_HOME:-$HOME/.local/share}/codex-global-flow/repo/scripts/uninstall.sh" --yes
+```
 
-Before wider public rollout:
+### BotBrigade-Only Install
 
-- add the license you want to publish under
-- test install and uninstall once from a fresh temp environment
+This profile installs only the BotBrigade skill bundle and aliases. It does not touch `~/.codex/AGENTS.md`, helper-agent files, or managed `~/.codex/config.toml` sections.
 
-## What Install Changes
+If you already downloaded or cloned the repo:
 
-The installer does a managed takeover with backups and uninstall support.
+```bash
+./scripts/install-botbrigade.sh --source "$(pwd)"
+```
 
-It installs or updates:
+Skip the confirmation prompt:
+
+```bash
+./scripts/install-botbrigade.sh --source "$(pwd)" --yes
+```
+
+Dry run:
+
+```bash
+./scripts/install-botbrigade.sh --source "$(pwd)" --dry-run
+```
+
+Install from GitHub:
+
+```bash
+tmpdir="$(mktemp -d)" && \
+git clone --depth=1 "https://github.com/klavss/codex-global-flow.git" "$tmpdir/codex-global-flow" && \
+"$tmpdir/codex-global-flow/scripts/install-botbrigade.sh" --source "$tmpdir/codex-global-flow"
+```
+
+### BotBrigade-Only Uninstall
+
+```bash
+"${XDG_DATA_HOME:-$HOME/.local/share}/codex-global-flow-botbrigade/repo/scripts/uninstall-botbrigade.sh"
+```
+
+With auto-confirm:
+
+```bash
+"${XDG_DATA_HOME:-$HOME/.local/share}/codex-global-flow-botbrigade/repo/scripts/uninstall-botbrigade.sh" --yes
+```
+
+### Reinstall Or Update
+
+Re-run the installer from a newer checkout:
+
+```bash
+./scripts/install.sh --source "$(pwd)"
+```
+
+For BotBrigade-only:
+
+```bash
+./scripts/install-botbrigade.sh --source "$(pwd)"
+```
+
+## Choose A Profile
+
+Use the full global install when you want the whole system:
+
+- global `AGENTS.md` baseline
+- helper-agent definitions and workflow config
+- BotBrigade and companion skills
+- managed backups and uninstall support
+
+Use BotBrigade-only when you want the core workflow first:
+
+- `botbrigade`
+- `botbrigade-plan`
+- `botbrigade-review`
+
+That path is good for trying the workflow without taking over global Codex surfaces.
+
+## Philosophy
+
+The workflow is built around a few simple ideas:
+
+- one owner in the write lane
+- planning before coding on non-trivial work
+- read-only critique and review pressure at the right moments
+- proof before forward motion
+- honest closeout on docs, risk, release notes, and commit story
+
+The goal is not ceremony. The goal is clearer decisions, cleaner slices, and fewer loose ends.
+
+## How It Works
+
+The full package has three layers:
+
+1. `~/.codex/AGENTS.md`
+   The always-on baseline rules.
+2. `~/.codex/config.toml` and `~/.codex/agents/*.toml`
+   The helper-agent wiring and managed workflow-owned config.
+3. `~/.agents/skills/*`
+   The BotBrigade skill bundle and companion aliases.
+
+On a real non-trivial task, the expected flow is:
+
+1. Ground the work in the actual repo state.
+2. Plan before implementation.
+3. Use critique and review lanes when the task is large enough to need them.
+4. Implement in meaningful slices.
+5. Prove changed behavior with the smallest useful tests.
+6. Close with docs, release-history notes, and remaining risk stated plainly.
+
+BotBrigade is the clearest demonstration of that workflow during development.
+
+The full global package is broader, not fundamentally different. It gives BotBrigade the same baseline rules and helper-agent support every session, even before you explicitly invoke a skill.
+
+## Skill Surface
+
+- `$botbrigade`
+  End-to-end workflow for non-trivial software work.
+- `$botbrigade-plan`
+  Planning-only mode.
+- `$botbrigade-review`
+  Review-only mode.
+
+## Where The Skills Live
+
+The canonical install-source skills live under the hidden [`.agents/skills/`](.agents/skills/) directory because that matches the Codex install target shape.
+
+For easier browsing, the repo also exposes visible shortcuts under [skills/](skills/).
+
+Start here if you just want to inspect the skills:
+
+- [skills/botbrigade/](skills/botbrigade/)
+- [skills/botbrigade-plan/](skills/botbrigade-plan/)
+- [skills/botbrigade-review/](skills/botbrigade-review/)
+
+## Install Footprint
+
+Full global install updates:
 
 - `~/.codex/AGENTS.md`
 - `~/.codex/config.toml`
@@ -115,38 +199,40 @@ It installs or updates:
 - `~/.agents/skills/botbrigade/`
 - `~/.agents/skills/botbrigade-plan/`
 - `~/.agents/skills/botbrigade-review/`
-- compatibility aliases for `bb-plan` and `bb-review`
 
-It preserves existing personal defaults in `~/.codex/config.toml`, such as model choice, reasoning effort, approval policy, sandbox mode, and web search.
+Its managed state lives under:
 
-## What This Package Does Not Install
+```text
+${XDG_DATA_HOME:-$HOME/.local/share}/codex-global-flow/
+```
 
-The package deliberately does not pretend external services are already configured.
+BotBrigade-only updates:
 
-These still need real setup in your own environment:
+- `~/.agents/skills/botbrigade/`
+- `~/.agents/skills/botbrigade-plan/`
+- `~/.agents/skills/botbrigade-review/`
 
-- Sentry
-- OpenTelemetry exporters or collectors
-- LaunchDarkly or Statsig
-- CodeRabbit or GitHub Copilot review
-- Codex automations
+Its managed state lives under:
 
-## Repo Layout
+```text
+${XDG_DATA_HOME:-$HOME/.local/share}/codex-global-flow-botbrigade/
+```
 
-- [AGENTS.md](AGENTS.md): repo-specific contributor guidance for this repo
-- [INSTALL.md](INSTALL.md): install and uninstall guide
-- [code_review.md](code_review.md): stable review checklist for this package
-- [docs/](docs): public architecture, roadmap, compatibility, and support docs
-- [docs/publishing-checklist.md](docs/publishing-checklist.md): final steps before the first public push
-- [package/](package): installed Codex home assets and install spec
-- [workflow/](workflow): checklists, packet drafts, compatibility data, and instruction fragments
-- [.agents/skills/](.agents/skills): canonical BotBrigade skill bundle and companion skills
-- [scripts/](scripts): installer, generator, and validation tooling
-- [tests/](tests): unit and fake-home integration tests
+## On Install Commands
 
-## Quick Start
+The current commands are explicit by design: clone the repo, then run the local installer.
 
-1. Read [INSTALL.md](INSTALL.md) if you want to install the package.
-2. Read [docs/migration-and-compatibility.md](docs/migration-and-compatibility.md) if you already know the older BotBrigade naming.
-3. Run `make validate` before calling the repo healthy.
-4. Regenerate GitHub instruction files with `make generate` after changing source fragments.
+That is the honest shape of the project today.
+
+A true one-line remote install would require either:
+
+- a small hosted bootstrap script at a stable URL
+- a published package with a maintained CLI entrypoint
+
+## Development
+
+Run the tests:
+
+```bash
+make test
+```

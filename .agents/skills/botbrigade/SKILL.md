@@ -188,6 +188,9 @@ Roles orchestrate the work. The visible list should describe the work itself.
 - Treat same-thread role switching as discipline only, not as clean-slate review.
 - Keep review-only roles review-only by default. They should report issues and route fixes back instead of silently patching production code.
 - Make each meaningful slice prove something real before moving on.
+- Prefer extracting pure decision logic from framework-heavy code when it creates cleaner proof and safer change seams.
+- Add configuration, flags, or knobs only when they buy real rollout, operator, comparison, or testability value.
+- Keep the commit story honest: prefer one coherent slice per commit when practical, and make maintenance artifacts tell the same story as the code.
 - Prefer stopping, rerouting, or redesigning over "just pushing through" when the current direction is degrading quality.
 - Explicitly record what was verified, what was inferred, and what still carries risk.
 

@@ -62,8 +62,13 @@ class PackageManagerTests(unittest.TestCase):
             self.assertTrue((home / ".agents" / "skills" / "botbrigade").is_symlink())
             self.assertTrue((home / ".agents" / "skills" / "botbrigade-plan").is_symlink())
             self.assertTrue((home / ".agents" / "skills" / "botbrigade-review").is_symlink())
-            self.assertTrue((home / ".agents" / "skills" / "bb-plan").is_symlink())
-            self.assertTrue((home / ".agents" / "skills" / "bb-review").is_symlink())
+
+            agents_text = (home / ".codex" / "AGENTS.md").read_text(encoding="utf-8")
+            self.assertIn("CURRENT_WORK.md", agents_text)
+            self.assertIn("BACKLOG.md", agents_text)
+            self.assertIn("if no test is added, say why explicitly", agents_text.lower())
+            self.assertIn("keep commits focused and readable", agents_text)
+            self.assertIn("prefer configuration-driven behavior", agents_text)
 
             config_text = (home / ".codex" / "config.toml").read_text(encoding="utf-8")
             self.assertIn("[agents.plan_critic]", config_text)
@@ -73,6 +78,51 @@ class PackageManagerTests(unittest.TestCase):
             manifest = json.loads((data_dir / "manifest.json").read_text(encoding="utf-8"))
             self.assertEqual(manifest["package_name"], "Codex Global Flow")
             self.assertTrue((data_dir / "repo").exists())
+
+    def test_botbrigade_only_install_only_manages_skills(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            home = (Path(tmp_dir) / "home").resolve()
+            data_dir = (Path(tmp_dir) / "data").resolve()
+            result = self.run_package_manager(
+                "install",
+                "--profile",
+                "botbrigade-only",
+                "--source",
+                str(self.root),
+                "--home",
+                str(home),
+                "--data-dir",
+                str(data_dir),
+                "--yes",
+            )
+            self.assertEqual(result.returncode, 0, msg=result.stdout + result.stderr)
+            self.assertFalse((home / ".codex").exists())
+            self.assertTrue((home / ".agents" / "skills" / "botbrigade").is_symlink())
+            self.assertTrue((home / ".agents" / "skills" / "botbrigade-plan").is_symlink())
+            self.assertTrue((home / ".agents" / "skills" / "botbrigade-review").is_symlink())
+
+            manifest = json.loads((data_dir / "manifest.json").read_text(encoding="utf-8"))
+            self.assertEqual(manifest["package_name"], "Codex Global Flow (BotBrigade-only)")
+            self.assertEqual(manifest["install_profile"], "botbrigade-only")
+            self.assertEqual(manifest["config"]["managed_tables"], [])
+            self.assertEqual(manifest["config"]["managed_feature_keys"], [])
+            self.assertEqual(len(manifest["entries"]), 3)
+
+            uninstall_result = self.run_package_manager(
+                "uninstall",
+                "--profile",
+                "botbrigade-only",
+                "--home",
+                str(home),
+                "--data-dir",
+                str(data_dir),
+                "--yes",
+            )
+            self.assertEqual(uninstall_result.returncode, 0, msg=uninstall_result.stdout + uninstall_result.stderr)
+            self.assertFalse((home / ".agents" / "skills" / "botbrigade").exists())
+            self.assertFalse((home / ".agents" / "skills" / "botbrigade-plan").exists())
+            self.assertFalse((home / ".agents" / "skills" / "botbrigade-review").exists())
+            self.assertFalse(data_dir.exists())
 
     def test_install_preserves_personal_defaults_and_restores_on_uninstall(self) -> None:
         with tempfile.TemporaryDirectory() as tmp_dir:
@@ -235,7 +285,7 @@ class PackageManagerTests(unittest.TestCase):
             data_dir = temp_root / "data"
             broken_source = temp_root / "source"
             shutil.copytree(self.root, broken_source, ignore=shutil.ignore_patterns(".git", "__pycache__", ".pytest_cache", "*.pyc"))
-            shutil.rmtree(broken_source / ".agents" / "skills" / "bb-review")
+            shutil.rmtree(broken_source / ".agents" / "skills" / "botbrigade-review")
 
             result = self.run_package_manager(
                 "install",
@@ -269,13 +319,13 @@ class PackageManagerTests(unittest.TestCase):
                 "--yes",
             )
             self.assertEqual(first.returncode, 0, msg=first.stdout + first.stderr)
-            bb_review = home / ".agents" / "skills" / "bb-review"
-            self.assertTrue(bb_review.is_symlink())
+            botbrigade_review = home / ".agents" / "skills" / "botbrigade-review"
+            self.assertTrue(botbrigade_review.is_symlink())
             first_manifest = (data_dir / "manifest.json").read_text(encoding="utf-8")
 
             broken_source = temp_root / "source"
             shutil.copytree(self.root, broken_source, ignore=shutil.ignore_patterns(".git", "__pycache__", ".pytest_cache", "*.pyc"))
-            shutil.rmtree(broken_source / ".agents" / "skills" / "bb-review")
+            shutil.rmtree(broken_source / ".agents" / "skills" / "botbrigade-review")
 
             second = self.run_package_manager(
                 "install",
@@ -288,8 +338,8 @@ class PackageManagerTests(unittest.TestCase):
                 "--yes",
             )
             self.assertNotEqual(second.returncode, 0)
-            self.assertTrue(bb_review.is_symlink())
-            self.assertTrue(bb_review.resolve().exists())
+            self.assertTrue(botbrigade_review.is_symlink())
+            self.assertTrue(botbrigade_review.resolve().exists())
             self.assertEqual((data_dir / "manifest.json").read_text(encoding="utf-8"), first_manifest)
 
 

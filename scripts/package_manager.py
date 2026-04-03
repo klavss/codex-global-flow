@@ -18,15 +18,46 @@ class PackageError(Exception):
     pass
 
 
+FULL_PROFILE = "full"
+BOTBRIGADE_ONLY_PROFILE = "botbrigade-only"
+
+PROFILE_DEFINITIONS: dict[str, dict[str, Any]] = {
+    FULL_PROFILE: {
+        "label": "Full package",
+        "package_name": "Codex Global Flow",
+        "data_dir_name": "codex-global-flow",
+        "managed_sources": None,
+    },
+    BOTBRIGADE_ONLY_PROFILE: {
+        "label": "BotBrigade-only",
+        "package_name": "Codex Global Flow (BotBrigade-only)",
+        "data_dir_name": "codex-global-flow-botbrigade",
+        "managed_sources": {
+            ".agents/skills/botbrigade",
+            ".agents/skills/botbrigade-plan",
+            ".agents/skills/botbrigade-review",
+        },
+    },
+}
+
+
 def repo_root_from_here() -> Path:
     return Path(__file__).resolve().parents[1]
 
 
-def default_data_dir(home: Path) -> Path:
+def profile_definition(profile: str) -> dict[str, Any]:
+    try:
+        return PROFILE_DEFINITIONS[profile]
+    except KeyError as exc:
+        raise PackageError(f"Unknown install profile: {profile}") from exc
+
+
+def default_data_dir(home: Path, profile: str) -> Path:
+    data_dir_name = profile_definition(profile)["data_dir_name"]
     xdg = os.environ.get("XDG_DATA_HOME")
     if xdg:
-        return Path(xdg) / "codex-global-flow"
-    return home / ".local" / "share" / "codex-global-flow"
+        return Path(xdg) / data_dir_name
+    return home / ".local" / "share" / data_dir_name
 
 
 def load_json(path: Path) -> dict[str, Any]:
@@ -35,6 +66,23 @@ def load_json(path: Path) -> dict[str, Any]:
 
 def load_spec(repo_root: Path) -> dict[str, Any]:
     return load_json(repo_root / "package" / "install-spec.json")
+
+
+def select_profile_spec(spec: dict[str, Any], profile: str) -> dict[str, Any]:
+    definition = profile_definition(profile)
+    managed_sources = definition["managed_sources"]
+    if managed_sources is None:
+        return spec
+
+    return {
+        "manifest_version": spec["manifest_version"],
+        "managed_links": [link for link in spec["managed_links"] if link["source"] in managed_sources],
+        "config": {
+            "workflow_fragment": spec["config"]["workflow_fragment"],
+            "managed_tables": [],
+            "managed_feature_keys": [],
+        },
+    }
 
 
 def resolve_home_path(path_text: str, home: Path) -> Path:
@@ -336,15 +384,22 @@ def write_text(path: Path, text: str) -> None:
     path.write_text(text, encoding="utf-8")
 
 
-def build_install_summary(home: Path, data_dir: Path, spec: dict[str, Any]) -> list[str]:
+def has_managed_config(spec: dict[str, Any]) -> bool:
+    return bool(spec["config"]["managed_tables"] or spec["config"]["managed_feature_keys"])
+
+
+def build_install_summary(home: Path, data_dir: Path, spec: dict[str, Any], profile: str) -> list[str]:
+    definition = profile_definition(profile)
     lines = [
+        f"Profile: {definition['label']}",
         f"Home: {home}",
         f"Managed data dir: {data_dir}",
         "Managed targets:",
     ]
     for link in spec["managed_links"]:
         lines.append(f"- {link['target']} <- {link['source']}")
-    lines.append("- ~/.codex/config.toml <- merged workflow-owned sections and feature keys")
+    if has_managed_config(spec):
+        lines.append("- ~/.codex/config.toml <- merged workflow-owned sections and feature keys")
     return lines
 
 
@@ -353,13 +408,15 @@ def install(args: argparse.Namespace) -> int:
     if not source_repo.exists():
         raise PackageError(f"Source repo does not exist: {source_repo}")
 
+    profile = args.profile
+    definition = profile_definition(profile)
     home = Path(args.home).resolve() if args.home else Path.home()
-    data_dir = Path(args.data_dir).resolve() if args.data_dir else default_data_dir(home)
+    data_dir = Path(args.data_dir).resolve() if args.data_dir else default_data_dir(home, profile)
     managed_repo = data_dir / "repo"
     manifest_path = data_dir / "manifest.json"
 
-    spec = load_spec(source_repo)
-    print_preflight(build_install_summary(home, data_dir, spec), dry_run=args.dry_run)
+    spec = select_profile_spec(load_spec(source_repo), profile)
+    print_preflight(build_install_summary(home, data_dir, spec, profile), dry_run=args.dry_run)
     if args.dry_run:
         return 0
 
@@ -380,20 +437,21 @@ def install(args: argparse.Namespace) -> int:
     with tempfile.TemporaryDirectory(dir=str(data_dir.parent)) as tmp_dir:
         staged_repo = Path(tmp_dir) / "repo"
         copy_repo_tree(source_repo, staged_repo)
-        managed_spec = load_spec(staged_repo)
+        managed_spec = select_profile_spec(load_spec(staged_repo), profile)
         for link in managed_spec["managed_links"]:
             source = staged_repo / link["source"]
             if not source.exists():
                 raise PackageError(f"Managed source missing after sync: {source}")
-        staged_fragment_path = staged_repo / managed_spec["config"]["workflow_fragment"]
-        if not staged_fragment_path.exists():
-            raise PackageError(f"Workflow config fragment missing after sync: {staged_fragment_path}")
+        if has_managed_config(managed_spec):
+            staged_fragment_path = staged_repo / managed_spec["config"]["workflow_fragment"]
+            if not staged_fragment_path.exists():
+                raise PackageError(f"Workflow config fragment missing after sync: {staged_fragment_path}")
         if managed_repo.exists():
             shutil.rmtree(managed_repo)
         managed_repo.parent.mkdir(parents=True, exist_ok=True)
         staged_repo.replace(managed_repo)
 
-    managed_spec = load_spec(managed_repo)
+    managed_spec = select_profile_spec(load_spec(managed_repo), profile)
     resolved_links: list[dict[str, Any]] = []
     for link in managed_spec["managed_links"]:
         source = managed_repo / link["source"]
@@ -403,15 +461,6 @@ def install(args: argparse.Namespace) -> int:
     fragment_path = managed_repo / managed_spec["config"]["workflow_fragment"]
 
     entries: list[dict[str, Any]] = []
-    config_target = home / ".codex" / "config.toml"
-    current_text = config_target.read_text(encoding="utf-8") if config_target.exists() else ""
-    fragment_text = fragment_path.read_text(encoding="utf-8")
-    merged_text = merge_config_text(
-        current_text,
-        fragment_text,
-        managed_spec["config"]["managed_tables"],
-        managed_spec["config"]["managed_feature_keys"],
-    )
     applied_entries: list[dict[str, Any]] = []
 
     try:
@@ -430,16 +479,26 @@ def install(args: argparse.Namespace) -> int:
             entries.append(entry)
             applied_entries.append(entry)
 
-        config_backup = ensure_backup(config_target, backup_root, home, existing_entries)
-        write_text(config_target, merged_text)
-        config_entry = {
-            "target": str(config_target),
-            "source": str(fragment_path),
-            "kind": "merged-config",
-            "backup": config_backup,
-        }
-        entries.append(config_entry)
-        applied_entries.append(config_entry)
+        if has_managed_config(managed_spec):
+            config_target = home / ".codex" / "config.toml"
+            current_text = config_target.read_text(encoding="utf-8") if config_target.exists() else ""
+            fragment_text = fragment_path.read_text(encoding="utf-8")
+            merged_text = merge_config_text(
+                current_text,
+                fragment_text,
+                managed_spec["config"]["managed_tables"],
+                managed_spec["config"]["managed_feature_keys"],
+            )
+            config_backup = ensure_backup(config_target, backup_root, home, existing_entries)
+            write_text(config_target, merged_text)
+            config_entry = {
+                "target": str(config_target),
+                "source": str(fragment_path),
+                "kind": "merged-config",
+                "backup": config_backup,
+            }
+            entries.append(config_entry)
+            applied_entries.append(config_entry)
     except Exception:
         for entry in reversed(applied_entries):
             target = Path(entry["target"])
@@ -453,7 +512,8 @@ def install(args: argparse.Namespace) -> int:
 
     manifest = {
         "manifest_version": managed_spec["manifest_version"],
-        "package_name": "Codex Global Flow",
+        "package_name": definition["package_name"],
+        "install_profile": profile,
         "installed_at": datetime.now(timezone.utc).isoformat(),
         "home": str(home),
         "data_dir": str(data_dir),
@@ -477,6 +537,7 @@ def install(args: argparse.Namespace) -> int:
 
 def build_uninstall_summary(manifest: dict[str, Any]) -> list[str]:
     lines = [
+        f"Package: {manifest.get('package_name', 'Codex Global Flow')}",
         f"Managed data dir: {manifest['data_dir']}",
         f"Managed repo: {manifest['managed_repo']}",
         "Targets to restore or remove:",
@@ -486,11 +547,9 @@ def build_uninstall_summary(manifest: dict[str, Any]) -> list[str]:
         action = "restore backup" if backup else "remove managed file"
         lines.append(f"- {entry['target']} ({action})")
     return lines
-
-
 def uninstall(args: argparse.Namespace) -> int:
     home = Path(args.home).resolve() if args.home else Path.home()
-    data_dir = Path(args.data_dir).resolve() if args.data_dir else default_data_dir(home)
+    data_dir = Path(args.data_dir).resolve() if args.data_dir else default_data_dir(home, args.profile)
     manifest_path = data_dir / "manifest.json"
     manifest = load_existing_manifest(manifest_path)
     if manifest is None:
@@ -563,12 +622,24 @@ def build_parser() -> argparse.ArgumentParser:
     install_parser.add_argument("--source", help="Path to the source repo checkout.")
     install_parser.add_argument("--home", help="Override HOME for testing.")
     install_parser.add_argument("--data-dir", help="Override managed data dir for testing.")
+    install_parser.add_argument(
+        "--profile",
+        choices=[FULL_PROFILE, BOTBRIGADE_ONLY_PROFILE],
+        default=FULL_PROFILE,
+        help="Choose whether to install the full package or only the BotBrigade skill bundle.",
+    )
     install_parser.add_argument("--dry-run", action="store_true", help="Print planned changes only.")
     install_parser.add_argument("--yes", action="store_true", help="Skip confirmation prompts.")
 
     uninstall_parser = subparsers.add_parser("uninstall", help="Uninstall Codex Global Flow.")
     uninstall_parser.add_argument("--home", help="Override HOME for testing.")
     uninstall_parser.add_argument("--data-dir", help="Override managed data dir for testing.")
+    uninstall_parser.add_argument(
+        "--profile",
+        choices=[FULL_PROFILE, BOTBRIGADE_ONLY_PROFILE],
+        default=FULL_PROFILE,
+        help="Choose which install profile to uninstall.",
+    )
     uninstall_parser.add_argument("--dry-run", action="store_true", help="Print planned changes only.")
     uninstall_parser.add_argument("--yes", action="store_true", help="Skip confirmation prompts.")
 

@@ -64,6 +64,8 @@ Planner must:
 - define what maintenance artifacts may need updates
 - turn the plan into a concrete execution checklist
 - produce an interface or surface map when the task crosses subsystem boundaries
+- decide whether new config or flags are actually needed or whether a fixed behavior is better
+- record the default, owner, and expected lifespan for any temporary rollout or migration lever
 - mark where official docs or current-source research should be consulted later
 
 Planner may:
@@ -124,6 +126,8 @@ Builder must:
 - implement the accepted plan in meaningful slices
 - keep the change coherent with surrounding code
 - avoid hardcoded special-case solutions unless they are the correct general rule
+- extract pure decision logic from framework-heavy code when it materially improves proof and keeps the design honest
+- keep adapters thin and prefer existing config surfaces over ad hoc new knobs
 - run the smallest useful local verification after each slice
 - fix findings assigned back from `Reviewer` or `Finaliser`
 - self-review each slice for duplication, hidden coupling, config drift, and observability gaps before handing off
@@ -138,6 +142,7 @@ Builder must not:
 - unilaterally rewrite the architecture after the decision gate passed
 - hand-wave verification
 - introduce one-off abstractions that fight established repo patterns without an explicit reason
+- add temporary flags or config with no default, owner, or removal story
 
 ## Validator
 
@@ -156,11 +161,13 @@ Validator must:
 - hand off explicit test evidence to `Reviewer`
 - note why the chosen test level is sufficient
 - record break attempts that were especially informative
+- call out when the code shape is making healthy proof unnecessarily hard
 
 Validator may:
 
 - improve test helpers, fixtures, or mocks when they are the right long-term solution
 - consult official framework testing docs when the stack's testing conventions are version-sensitive
+- recommend extracting pure logic or simplifying a control surface when tests are becoming brittle for the wrong reasons
 
 Validator must not:
 
@@ -210,6 +217,7 @@ Documenter must:
 - use honest wording that matches what the change actually does
 - apply the trigger rules in [toolkits.md](toolkits.md) instead of guessing whether release artifacts are required
 - separate public-facing notes from maintainer-facing notes when both are needed
+- check whether the commit grouping still tells a clean story or needs to be made explicit in the closeout
 
 Documenter may:
 
@@ -234,6 +242,7 @@ Finaliser must:
 - check whether the code feels overfit, fragile, or inconsistent with the codebase
 - verify that tests prove the intended behavior
 - verify that docs and changelog match the outcome
+- verify that any new config or control surface is justified, understandable, and not obviously overstaying its purpose
 - use official docs when framework correctness is part of the risk
 - check whether blocker and major findings were actually resolved or explicitly waived
 - report confidence based on the strength of isolation and evidence, not just gut feel
