@@ -22,6 +22,14 @@ Verified:
 Pending:
 - List checks that still need a method, environment, or owner.
 
+## Control Surface Notes
+
+Verified:
+- Record whether new config, flags, adapters, or thresholds are actually needed.
+
+Inferred:
+- Record defaults, owners, removal expectations, or state `no new control surface needed`.
+
 ## Gate Decision
 
 - Status: `pending`

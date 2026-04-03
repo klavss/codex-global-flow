@@ -45,16 +45,6 @@
       "source": ".agents/skills/botbrigade-review",
       "target": "~/.agents/skills/botbrigade-review",
       "kind": "directory"
-    },
-    {
-      "source": ".agents/skills/bb-plan",
-      "target": "~/.agents/skills/bb-plan",
-      "kind": "directory"
-    },
-    {
-      "source": ".agents/skills/bb-review",
-      "target": "~/.agents/skills/bb-review",
-      "kind": "directory"
     }
   ],
   "config": {

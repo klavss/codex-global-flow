@@ -1,4 +1,6 @@
 .botbrigade/
+CURRENT_WORK.md
+.DS_Store
 __pycache__/
 .pytest_cache/
 *.pyc

@@ -17,6 +17,7 @@ Create these files from [assets/working-memory](../assets/working-memory) when t
 - `runbook.md`
 - `code_review.md`
 - `release-notes.md`
+- `commit-story.md`
 
 ## Git Hygiene
 
@@ -37,3 +38,4 @@ Create these files from [assets/working-memory](../assets/working-memory) when t
 - Update `status.md` and `risk-register.md` at each milestone.
 - Update `code_review.md` after each review gate.
 - Update `release-notes.md` only when user-facing behavior, migrations, ops steps, or rollout risk changed.
+- Update `commit-story.md` when the work spans more than one meaningful commit or when mixed concerns need an explicit explanation.
