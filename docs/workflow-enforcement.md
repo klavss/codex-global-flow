@@ -22,7 +22,7 @@ The goal is simple:
 
 Use [`.codex/hooks.json`](../.codex/hooks.json) when the current Codex build supports hooks.
 
-Current official Codex guidance says hooks are still experimental. The same docs also say hook support is currently disabled on Windows, and today the command hooks only inspect Bash tool use.
+Current official Codex guidance says hooks are still experimental. The same docs also say hook support is currently disabled on Windows, that repo and home hook files can both be active, that multiple matching hooks all run, and that today the command hooks only inspect Bash tool use.
 
 That means the hook path is useful, but it is not enough on its own.
 
@@ -80,6 +80,7 @@ What it checks:
 
 - required `working-memory.md`
 - required `plan.md`
+- required plan sections for architecture triggers, ADR state, milestone continuation, and traceability
 - `T2` ADR presence
 - `T2` rollback, reversibility, and observability notes
 
@@ -96,6 +97,7 @@ What it checks:
 - stale or untouched execution packet during substantive work
 - missing test evidence for behavior-sensitive changes
 - missing ADRs for control-surface changes
+- milestone continuation drift that is likely to block the next slice or final closeout if ignored
 
 What it does:
 
@@ -112,11 +114,12 @@ What it checks:
 - stale execution packet
 - missing test evidence
 - missing ADRs for control-surface changes
+- missing milestone-continuation updates when the slice changed but the packet did not
 
 What it does:
 
 - `T1`: usually warns for stale packet or missing test evidence, but still blocks if the preflight itself fails
-- `T2`: blocks on the same issues because the blast radius is higher
+- `T2`: blocks on the same issues because the blast radius is higher and the next slice should not continue on stale proof
 
 ### `ship-check.sh`
 
@@ -128,8 +131,9 @@ What it checks:
 - stale packet and missing proof
 - final `review-report.md`
 - final `test-report.md`
-- `T2` rollout note
+- rollout note for `T2`, plus a proportionate `T1` warning when maintainer-facing workflow or rollout surfaces changed
 - `T2` ADR discipline
+- merge or completion traceability between acceptance criteria and named evidence
 
 What it does:
 
@@ -142,19 +146,19 @@ These are the current guard rules.
 | Rule ID | Meaning | Typical fix |
 | --- | --- | --- |
 | `WF-PLAN` | required planning artifacts are missing, stale, or still templated | refresh `working-memory.md` and `plan.md`, then rerun `preflight.sh` |
-| `WF-PACKET-FRESHNESS` | substantive work changed, but the packet did not move with it | update the active packet in the same slice or record a tracked waiver |
+| `WF-PACKET-FRESHNESS` | substantive work changed, but the packet did not move with it | update the active packet in the same slice, record the drift rationale and milestone continuation decision, or record a tracked waiver |
 | `WF-TEST-EVIDENCE` | behavior-sensitive work changed without updated test evidence | refresh `test-report.md` with commands, evidence, and gaps |
 | `WF-ADR` | an ADR-required change has no ready decision record | add or update the ADR and keep the plan ADR path current |
 | `WF-REVIEW` | final review evidence is missing | refresh `review-report.md` before ship or merge |
-| `WF-RELEASE-HYGIENE` | final rollout or release hygiene is incomplete for `T2` work | refresh `release-rollout-note.md` or record a waiver |
+| `WF-RELEASE-HYGIENE` | final rollout or release hygiene is incomplete for work that changes maintainer-facing workflow or rollout surfaces | refresh `release-rollout-note.md` or record a waiver |
 
 ## Tier Behavior
 
 | Tier | Preflight | Audit | Commit | Ship |
 | --- | --- | --- | --- | --- |
 | `T0` | lightweight, usually no blocker | advisory only | lightweight, usually no blocker | lightweight, usually no blocker |
-| `T1` | blocks on missing `working-memory.md` or `plan.md` | advisory | warns on stale packet or missing test evidence; blocks if preflight still fails | blocks on missing final review or test evidence |
-| `T2` | blocks on missing plan artifacts, ADR, or rollback notes | advisory output, but can surface blocking-grade issues | blocks on stale packet, missing test evidence, or missing ADRs | blocks on final review, tests, ADR discipline, and release hygiene |
+| `T1` | blocks on missing `working-memory.md` or `plan.md` and on missing required plan sections | advisory | warns on stale packet or missing test evidence; blocks if preflight still fails | blocks on missing final review or test evidence, and warns when maintainer-facing workflow changes still lack release hygiene |
+| `T2` | blocks on missing plan artifacts, ADR, or rollback notes | advisory output, but can surface blocking-grade issues | blocks on stale packet, missing test evidence, or missing ADRs | blocks on final review, tests, ADR discipline, release hygiene, and unresolved merge-trace gaps |
 
 ## Hook Behavior
 
@@ -165,6 +169,7 @@ The repo hook path currently does these jobs:
 - `PreToolUse`
   - denies Bash `git commit` when `commit-check.sh` would fail
   - denies Bash `git push`, `git merge`, or `gh pr create` when `ship-check.sh` would fail
+  - points the owner at the matching fallback command and the first blocking artifact to refresh
 - `Stop`
   - blocks thread stop when the packet says the task is in merge or completion but the ship gate still has blocking gaps
 
@@ -173,6 +178,7 @@ Why not do more?
 - the current docs describe hooks as experimental
 - the current docs say Windows support is disabled
 - the current docs limit tool-command hook matching to Bash today
+- repo hooks are only one layer because matching home hooks can also run in the same environment
 
 So the hook path is a guardrail, not the whole workflow.
 
@@ -209,12 +215,14 @@ So the hook path is a guardrail, not the whole workflow.
 
 - missing required plan artifacts for `T1` and `T2`
 - missing `T2` ADR or rollback notes before broad implementation
+- missing milestone-continuation artifacts at the point where commit or ship checks need them
 - missing final review and test evidence before ship
 - missing `T2` rollout hygiene before ship
 
 ### Advisory by design
 
-- stale-packet drift during active execution
+- stale-packet drift during active execution before commit or ship
+- `T1` release-hygiene reminders for maintainer-facing workflow changes
 - prompt-time reminders
 - any hook-only signal in environments that do not support hooks
 

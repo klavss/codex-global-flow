@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import subprocess
 import tempfile
@@ -80,6 +81,7 @@ class WorkflowIntegrityTests(unittest.TestCase):
             "scripts/workflow/commit-check.sh",
             "scripts/workflow/ship-check.sh",
             "scripts/workflow/run-repo-tests.sh",
+            "package/codex-home/README.md",
         ]
         for relative_path in required_files:
             with self.subTest(path=relative_path):
@@ -101,11 +103,16 @@ class WorkflowIntegrityTests(unittest.TestCase):
         self.assertIn("./scripts/workflow/validate-worktree.sh --task-id <task-id>", root_agents)
         self.assertIn(".codex/config.toml", root_agents)
         self.assertIn(".codex/agents/*.toml", root_agents)
+        self.assertIn("docs/codex-app-workflow.md", root_agents)
+        self.assertIn("detailed stage-to-agent mapping", root_agents)
         self.assertIn(".agents/skills/*", root_agents)
         self.assertIn("compatibility bridge", root_agents)
+        self.assertIn("top-level `docs/execution/*.md` only for one narrow local non-trivial slice", root_agents)
+        self.assertIn("do not put active task state there", root_agents)
         self.assertNotIn("CURRENT_WORK.md as the active temporary board", root_agents)
 
     def test_repo_scoped_codex_config_registers_expected_agents_and_skills(self) -> None:
+        config_text = self.read_text(".codex/config.toml")
         config = self.read_toml(".codex/config.toml")
         agents = config["agents"]
         registered_agent_names = {name for name, value in agents.items() if isinstance(value, dict)}
@@ -126,10 +133,12 @@ class WorkflowIntegrityTests(unittest.TestCase):
         self.assertEqual(registered_agent_names, expected_agents)
         self.assertEqual(config["review_model"], "gpt-5.4")
         self.assertEqual(config["plan_mode_reasoning_effort"], "high")
+        self.assertEqual(config["project_doc_max_bytes"], 65536)
         self.assertTrue(config["features"]["multi_agent"])
         self.assertTrue(config["features"]["codex_hooks"])
         self.assertIn("openaiDeveloperDocs", config["mcp_servers"])
         self.assertIn("context7", config["mcp_servers"])
+        self.assertIn("#:schema https://developers.openai.com/codex/config-schema.json", config_text)
 
         for agent_name in expected_agents:
             config_file = agents[agent_name]["config_file"]
@@ -221,18 +230,22 @@ class WorkflowIntegrityTests(unittest.TestCase):
     def test_execution_templates_and_codex_app_docs_support_resume_and_handoff(self) -> None:
         expectations = {
             "docs/execution/templates/working-memory.md": [
+                "Use this file as the live shared task snapshot.",
                 "## Task Snapshot",
                 "- Task ID:",
                 "## Tier Entry Rationale",
                 "## Gate Status",
+                "## Milestone Continuation",
                 "## Drift And Replan",
                 "## Blockers And Waivers",
             ],
             "docs/execution/templates/plan.md": [
+                "A fresh agent should be able to resume from the working tree and this plan alone.",
                 "- Task ID:",
                 "## Plan Acceptance Criteria",
                 "## Research Triggers",
                 "Research update rule:",
+                "## Architecture And Control-Surface Triggers",
                 "## ADR And Architecture Decision Record",
                 "## Rollback, Reversibility, And Observability",
                 "## Milestones And Review Loops",
@@ -249,6 +262,7 @@ class WorkflowIntegrityTests(unittest.TestCase):
                 "## Packet Context",
                 "## Isolation And Review Mode",
                 "## Findings",
+                "## Acceptance Trace Review",
                 "## Milestone Decision",
                 "## Merge Or Completion Gate",
                 "## Residual Risk And Waivers",
@@ -257,6 +271,7 @@ class WorkflowIntegrityTests(unittest.TestCase):
             "docs/execution/templates/test-report.md": [
                 "## Execution Context",
                 "## Commands",
+                "## Changed Surface And Test-Level Rationale",
                 "## Behavior Matrix",
                 "## Acceptance Criteria Trace",
                 "## Rollback And Observability Checks",
@@ -268,8 +283,13 @@ class WorkflowIntegrityTests(unittest.TestCase):
                 "## Open Risks",
             ],
             "docs/adr/ADR-template.md": [
+                "## Decision Type",
                 "## Owners",
+                "## Date",
+                "## Decision Record Discipline",
+                "## Affected Surfaces",
                 "## Rollout And Rollback",
+                "## Observability And Stop Conditions",
                 "## Compatibility And Migration",
             ],
         }
@@ -292,6 +312,10 @@ class WorkflowIntegrityTests(unittest.TestCase):
         self.assertIn("implementation_worker", codex_app_doc)
         self.assertIn("workflow_steward", codex_app_doc)
         self.assertIn("Automation-on-Worktree", codex_app_doc)
+        self.assertIn("What Each Surface Owns", codex_app_doc)
+        self.assertIn("Helper Role Boundaries", codex_app_doc)
+        self.assertIn("Migration And Compatibility", codex_app_doc)
+        self.assertIn("Mixed Human Plus Agent Collaboration", codex_app_doc)
         self.assertIn("./scripts/workflow/setup-worktree.sh", codex_app_doc)
         self.assertIn("./scripts/workflow/preflight.sh", codex_app_doc)
         self.assertIn(".codex/hooks.json", codex_app_doc)
@@ -309,18 +333,27 @@ class WorkflowIntegrityTests(unittest.TestCase):
             "codex/<task-id>",
             "docs/execution/tasks/<task-id>/",
             "./scripts/workflow/setup-worktree.sh",
+            "./scripts/workflow/setup-worktree.sh --task-id <task-id> --tier T1 --mode worktree --validate",
             "./scripts/workflow/validate-worktree.sh --task-id <task-id>",
             "./scripts/workflow/preflight.sh --task-id <task-id>",
             "one writer per branch",
             "one task packet per active non-trivial task",
+            "detached HEAD",
+            "Create branch here",
+            ".gitignore",
+            "top bar",
         ]:
             self.assertIn(snippet, worktree_doc)
 
         self.assertIn("./scripts/workflow/setup-worktree.sh", codex_readme)
+        self.assertIn("./scripts/workflow/setup-worktree.sh --task-id <task-id> --tier T1 --mode worktree --validate", codex_readme)
         self.assertIn("./scripts/workflow/init-task-packet.sh --task-id <task-id>", codex_readme)
         self.assertIn("./scripts/workflow/preflight.sh", codex_readme)
         self.assertIn("docs/execution/tasks/<task-id>/", tasks_readme)
+        self.assertIn("./scripts/workflow/setup-worktree.sh --task-id <task-id> --tier T1 --mode worktree --validate", tasks_readme)
         self.assertIn("./scripts/workflow/preflight.sh --task-id <task-id>", tasks_readme)
+        self.assertIn("does not create `.botbrigade/`", codex_readme)
+        self.assertIn("default active packet on `codex/<task-id>` branches", tasks_readme)
 
         for relative_path in [
             "scripts/workflow/setup-worktree.sh",
@@ -342,6 +375,89 @@ class WorkflowIntegrityTests(unittest.TestCase):
                 )
                 self.assertIn("Usage:", result.stdout)
 
+    def test_setup_worktree_bootstraps_tracked_packet_root_without_botbrigade(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            repo_root = Path(tmp_dir)
+            subprocess.run(["git", "init", "-q", str(repo_root)], check=True, capture_output=True, text=True)
+
+            for relative_path in [
+                "AGENTS.md",
+                ".codex/config.toml",
+                ".codex/README.md",
+                "docs/worktree-protocol.md",
+                "docs/execution/tasks/README.md",
+                "docs/execution/templates/working-memory.md",
+                "docs/execution/templates/plan.md",
+                "docs/execution/templates/research-note.md",
+                "docs/execution/templates/review-report.md",
+                "docs/execution/templates/test-report.md",
+                "docs/execution/templates/backlog.md",
+                "docs/execution/templates/release-rollout-note.md",
+                "tests/test_workflow_integrity.py",
+            ]:
+                self.copy_file(relative_path, repo_root)
+
+            shutil.copytree(self.root / "scripts" / "workflow", repo_root / "scripts" / "workflow")
+
+            subprocess.run(
+                ["./scripts/workflow/setup-worktree.sh"],
+                cwd=repo_root,
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+
+            self.assertTrue((repo_root / "docs" / "execution" / "tasks").exists())
+            self.assertFalse((repo_root / ".botbrigade").exists())
+
+    def test_setup_worktree_can_bootstrap_and_validate_named_task_packet(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            repo_root = Path(tmp_dir)
+            subprocess.run(["git", "init", "-q", str(repo_root)], check=True, capture_output=True, text=True)
+
+            for relative_path in [
+                "AGENTS.md",
+                ".codex/config.toml",
+                ".codex/README.md",
+                "docs/worktree-protocol.md",
+                "docs/execution/tasks/README.md",
+                "docs/execution/templates/working-memory.md",
+                "docs/execution/templates/plan.md",
+                "docs/execution/templates/research-note.md",
+                "docs/execution/templates/review-report.md",
+                "docs/execution/templates/test-report.md",
+                "docs/execution/templates/backlog.md",
+                "docs/execution/templates/release-rollout-note.md",
+                "tests/test_workflow_integrity.py",
+            ]:
+                self.copy_file(relative_path, repo_root)
+
+            shutil.copytree(self.root / "scripts" / "workflow", repo_root / "scripts" / "workflow")
+
+            result = subprocess.run(
+                [
+                    "./scripts/workflow/setup-worktree.sh",
+                    "--task-id",
+                    "demo-task",
+                    "--tier",
+                    "T1",
+                    "--mode",
+                    "worktree",
+                    "--validate",
+                ],
+                cwd=repo_root,
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+
+            packet_dir = repo_root / "docs" / "execution" / "tasks" / "demo-task"
+            self.assertTrue((packet_dir / "working-memory.md").exists())
+            self.assertTrue((packet_dir / "plan.md").exists())
+            self.assertIn("Suggested branch: codex/demo-task", result.stdout)
+            self.assertIn("Suggested worktree path: ../worktrees/demo-task", result.stdout)
+            self.assertIn("Workflow V2 validation: ok", result.stdout)
+
     def test_task_packet_bootstrap_creates_research_note_and_supports_preflight(self) -> None:
         with tempfile.TemporaryDirectory() as tmp_dir:
             repo_root = Path(tmp_dir)
@@ -356,7 +472,9 @@ class WorkflowIntegrityTests(unittest.TestCase):
             for relative_path in [
                 "AGENTS.md",
                 ".codex/config.toml",
+                ".codex/README.md",
                 "docs/worktree-protocol.md",
+                "docs/execution/tasks/README.md",
                 "docs/execution/templates/working-memory.md",
                 "docs/execution/templates/plan.md",
                 "docs/execution/templates/research-note.md",
@@ -412,12 +530,17 @@ class WorkflowIntegrityTests(unittest.TestCase):
                     "## Current Milestone\n\n"
                     "Verified:\n"
                     "- The packet is ready.\n\n"
+                    "## Milestone Continuation\n\n"
+                    "- Continue building on this milestone: yes\n"
+                    "- Why: the accepted proof path still fits the slice\n"
+                    "- Required reopen before continuing: none\n\n"
                     "## Decisions\n\n"
                     "| Decision | Why | Status | ADR or Note |\n"
                     "| --- | --- | --- | --- |\n"
                     "| keep packet current | resumability matters | `accepted` | `docs/adr/ADR-0001.md` |\n\n"
                     "## Drift And Replan\n\n"
                     "- Current drift class: `none`\n"
+                    "- Why this drift class fits: no scope or boundary changes were introduced\n"
                     "- Trigger: none\n"
                     "- Reopened gate: none\n"
                     "- Replan action: none\n\n"
@@ -457,9 +580,9 @@ class WorkflowIntegrityTests(unittest.TestCase):
                     "## Plan Acceptance Criteria\n\n"
                     "- Resumable from the working tree and this plan alone.\n\n"
                     "## Success Criteria\n\n"
-                    "| Acceptance criterion | Planned evidence | Evidence owner | Status |\n"
-                    "| --- | --- | --- | --- |\n"
-                    "| packet stays coherent | reports | owner | `ready` |\n\n"
+                    "| Acceptance criterion | Planned evidence | Failure or regression case to cover | Evidence owner | Status |\n"
+                    "| --- | --- | --- | --- | --- |\n"
+                    "| packet stays coherent | reports | stale packet is caught before the next slice | owner | `ready` |\n\n"
                     "## Constraints And Assumptions\n\n"
                     "Verified:\n"
                     "- Keep the packet current.\n\n"
@@ -473,20 +596,35 @@ class WorkflowIntegrityTests(unittest.TestCase):
                     "| framework or library selection | none | none | owner | `done` |\n\n"
                     "Research update rule:\n"
                     "- If research only confirms the current plan, summarize it here.\n\n"
+                    "## Architecture And Control-Surface Triggers\n\n"
+                    "- Architecture gate required: no\n"
+                    "- Triggered by: none\n"
+                    "- Stable boundaries or invariants: keep one owner in the write lane\n"
+                    "- Rejected options worth recording: none\n"
+                    "- Compatibility, migration, or control-surface constraints: keep the packet format stable\n\n"
                     "## ADR And Architecture Decision Record\n\n"
                     "- ADR required: no\n"
                     "- Why: none\n"
-                    "- Path:\n\n"
+                    "- Path: `docs/adr/ADR-9000-demo.md`\n"
+                    "- Status: `not-needed`\n"
+                    "- Decision owner: workflow owner\n\n"
                     "## Rollback, Reversibility, And Observability\n\n"
                     "Verified:\n"
-                    "- Roll back by reverting the slice.\n"
-                    "- Stop when evidence drifts.\n"
-                    "- Observe the packet, review report, and test report.\n\n"
+                    "- Rollback owner: workflow owner\n"
+                    "- Rollback action: revert the slice\n"
+                    "- Reversibility limits: no data migration in this demo packet\n"
+                    "- Stop condition: hold if packet, tests, and review stop agreeing\n"
+                    "- Observability signals to watch: packet freshness, review report, and test report\n"
+                    "- Expected failure modes: stale packet or missing proof\n\n"
                     "## Affected Surfaces\n\n"
                     "- scripts\n\n"
                     "## Milestones And Review Loops\n\n"
                     "1. [x] First meaningful slice.\n"
-                    "2. [ ] Prove and review the slice before continuing.\n\n"
+                    "2. [ ] Prove and review the slice before continuing.\n"
+                    "3. [ ] Reopen the plan or architecture gate if drift changes the slice.\n"
+                    "4. [ ] Close the merge and completion gate.\n\n"
+                    "Continuation rule:\n"
+                    "- Do not continue until the packet, review notes, test notes, and drift decision are current.\n\n"
                     "## Codex App Routing\n\n"
                     "- Owner lane: main thread\n"
                     "- Recommended repo `.codex` helpers: `planner`\n"
@@ -517,10 +655,13 @@ class WorkflowIntegrityTests(unittest.TestCase):
         readme_text = self.read_text("README.md")
         design_text = self.read_text("docs/workflow-v2-design.md")
         skills_readme = self.read_text("skills/README.md")
+        current_work_text = self.read_text("CURRENT_WORK.md")
         backlog_text = self.read_text("BACKLOG.md")
         enforcement_text = self.read_text("docs/workflow-enforcement.md")
+        bridge_readme = self.read_text("package/codex-home/README.md")
 
         self.assertIn("Preferred In This Repo", readme_text)
+        self.assertIn("Surface Status", readme_text)
         self.assertIn("docs/codex-app-workflow.md", readme_text)
         self.assertIn("docs/worktree-protocol.md", readme_text)
         self.assertIn("docs/workflow-enforcement.md", readme_text)
@@ -530,6 +671,7 @@ class WorkflowIntegrityTests(unittest.TestCase):
         self.assertIn("scripts/workflow/setup-worktree.sh", readme_text)
         self.assertIn("scripts/workflow/preflight.sh", readme_text)
         self.assertIn("compatibility bridge", readme_text)
+        self.assertIn("package/codex-home/README.md", readme_text)
         self.assertIn(".codex/config.toml", readme_text)
         self.assertIn(".codex/hooks.json", readme_text)
 
@@ -546,17 +688,26 @@ class WorkflowIntegrityTests(unittest.TestCase):
 
         self.assertIn(".codex/config.toml", skills_readme)
         self.assertIn("compatibility bridge", skills_readme)
+        self.assertIn("docs/execution/working-memory.md", current_work_text)
+        self.assertIn("docs/execution/tasks/<task-id>/working-memory.md", current_work_text)
+        self.assertIn("compatibility pointer", current_work_text)
+        self.assertNotIn("## Tasks", current_work_text)
         self.assertIn("docs/execution/backlog.md", backlog_text)
         self.assertIn("WF-PLAN", enforcement_text)
         self.assertIn("./scripts/workflow/preflight.sh", enforcement_text)
         self.assertIn(".codex/hooks.json", enforcement_text)
         self.assertIn("Waiver ID: WF-", enforcement_text)
+        self.assertIn("compatibility bridge", bridge_readme.lower())
+        self.assertIn("not the source of truth", bridge_readme)
+        self.assertIn("bridge temporarily", bridge_readme)
+        self.assertIn("Legacy helper names", bridge_readme)
 
     def test_automation_recipes_stay_aligned_with_workflow_contract(self) -> None:
         automation_text = self.read_text("docs/automation-recipes.md")
 
         for snippet in [
             "Manual First",
+            "Manual Setup Checklist",
             "skills define the method",
             "| `Local` |",
             "| `Worktree` |",
@@ -572,6 +723,78 @@ class WorkflowIntegrityTests(unittest.TestCase):
         ]:
             with self.subTest(snippet=snippet):
                 self.assertIn(snippet, automation_text)
+
+        expected_sections = {
+            "Weekly workflow health audit": "Workflow health audit",
+            "ADR staleness audit": "ADR staleness audit",
+            "Changelog and release hygiene audit": "Release hygiene audit",
+            "Agent-instruction drift audit": "Instruction drift audit",
+            "Template consistency audit": "Template consistency audit",
+        }
+        for heading, suggested_name in expected_sections.items():
+            with self.subTest(automation=heading):
+                match = re.search(rf"### {re.escape(heading)}\n(?P<body>.*?)(?:\n### |\Z)", automation_text, re.DOTALL)
+                self.assertIsNotNone(match)
+                body = match.group("body")
+                self.assertIn("- Goal:", body)
+                self.assertIn(f"- Suggested automation name: `{suggested_name}`", body)
+                self.assertIn("- Recommended mode:", body)
+                self.assertIn("- Suggested cadence:", body)
+                self.assertIn("- Expected output: findings only, no edits", body)
+                self.assertIn("Do not edit files.", body)
+
+    def test_research_and_retro_docs_keep_research_notes_optional_and_short(self) -> None:
+        research_text = self.read_text("docs/workflow-research-and-retro.md")
+        template_text = self.read_text("docs/execution/templates/research-note.md")
+        plan_template_text = self.read_text("docs/execution/templates/plan.md")
+        execution_readme = self.read_text("docs/execution/README.md")
+
+        for snippet in [
+            "Do not create a note just because research happened.",
+            "skip the separate note",
+            "Treat `research-note.md` as a short change log for the accepted plan",
+            "whether steward follow-up is required",
+        ]:
+            with self.subTest(snippet=snippet):
+                self.assertIn(snippet, research_text)
+
+        for snippet in [
+            "Keep this note short.",
+            "Do not copy the whole plan or ADR into this file.",
+            "If the research only confirms the current plan, summarize that confirmation in `plan.md` instead of creating extra noise here.",
+        ]:
+            with self.subTest(snippet=snippet):
+                self.assertIn(snippet, template_text)
+
+        self.assertIn("If research only confirms the current plan, summarize that here instead of creating extra noise.", plan_template_text)
+        self.assertIn("skip it when research only confirms the existing plan and capture that in `plan.md` instead", execution_readme)
+
+    def test_workflow_dogfooding_references_live_enforcement_evidence(self) -> None:
+        dogfooding_text = self.read_text("docs/workflow-dogfooding.md")
+        enforcement_text = self.read_text("tests/test_workflow_enforcement.py")
+
+        for snippet in [
+            "| `T0` trivial task |",
+            "| `T1` normal multi-file task |",
+            "| `T2` architecture-sensitive task |",
+            "## How To Re-Run The Simulation",
+            "python3 -m unittest tests.test_workflow_enforcement -v",
+            "python3 -m unittest tests.test_workflow_integrity -v",
+        ]:
+            with self.subTest(snippet=snippet):
+                self.assertIn(snippet, dogfooding_text)
+
+        for test_name in [
+            "test_preflight_is_light_for_t0_without_packet",
+            "test_preflight_uses_top_level_packet_when_branch_task_packet_does_not_exist",
+            "test_commit_warns_for_t1_behavior_change_without_test_report",
+            "test_commit_blocks_for_t2_control_surface_change_without_adr",
+            "test_ship_blocks_when_t2_closeout_artifacts_are_missing",
+            "test_ship_passes_for_complete_t2_packet",
+        ]:
+            with self.subTest(test_name=test_name):
+                self.assertIn(test_name, dogfooding_text)
+                self.assertIn(f"def {test_name}", enforcement_text)
 
     def test_hooks_config_and_docs_support_progressive_enforcement(self) -> None:
         hooks = json.loads(self.read_text(".codex/hooks.json"))
@@ -600,6 +823,7 @@ class WorkflowIntegrityTests(unittest.TestCase):
     def test_global_install_bridge_uses_canonical_workflow_v2_helpers(self) -> None:
         config_text = self.read_text("package/codex-home/config.workflow.toml")
         install_spec = json.loads(self.read_text("package/install-spec.json"))
+        bridge_readme = self.read_text("package/codex-home/README.md")
 
         self.assertIn("[agents.planner]", config_text)
         self.assertIn("[agents.clean_slate_reviewer]", config_text)
@@ -625,6 +849,9 @@ class WorkflowIntegrityTests(unittest.TestCase):
         self.assertNotIn("agents.test_designer", managed_tables)
         self.assertNotIn("agents.pr_explorer", managed_tables)
         self.assertNotIn("mcp_servers.sentry", managed_tables)
+        self.assertIn("compatibility bridge", bridge_readme.lower())
+        self.assertIn("canonical", bridge_readme.lower())
+        self.assertIn("bridge temporarily", bridge_readme.lower())
 
 
 if __name__ == "__main__":

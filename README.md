@@ -34,6 +34,22 @@ Use this order:
 
 That gives you the most faithful Workflow V2 experience with the least global setup.
 
+## Surface Status
+
+Use this quick rule when you are deciding where a Workflow V2 change belongs:
+
+| Surface | Status | Use it for |
+| --- | --- | --- |
+| `.codex/config.toml` | keep and author here | repo-scoped Codex app wiring in trusted clones |
+| `.codex/agents/*.toml` | keep and author here | canonical helper-role definitions |
+| `.agents/skills/*` | keep and author here | canonical skill bundle |
+| `docs/codex-app-workflow.md` | keep and author here | detailed stage mapping, slash-command guidance, and migration notes |
+| `package/install-spec.json` | keep | installer manifest for the full global bridge |
+| `package/codex-home/config.workflow.toml` | bridge temporarily | installer-owned global bridge fragment |
+| older helper names like `plan_critic`, `reviewer`, `pr_explorer`, and `test_designer` | deprecated | reinstall migrates managed bridge state to canonical Workflow V2 names |
+
+If you are unsure, default to the repo-scoped `.codex/` path and read [`package/codex-home/README.md`](package/codex-home/README.md) before changing the bridge.
+
 ## Install
 
 ### Prerequisites
@@ -197,42 +213,74 @@ The rule is simple:
 
 ### Tiers
 
-- `T0`
-  - lightweight path for small, reversible work
-- `T1`
-  - accepted plan, challenge helpers, proof, and clean-slate review when helpers are available
-- `T2`
-  - everything from `T1`, plus architecture review, ADR discipline, rollback or reversibility planning, and stronger observability and rollout notes
+| Tier | Use when | Before implementation starts | Before another slice continues | Before merge or completion |
+| --- | --- | --- | --- | --- |
+| `T0` | Small, reversible, low-blast-radius work | Keep the workflow lightweight. Only add the docs or proof that materially help. | Sanity-check the result before stacking more changes. | Make sure the closeout is honest. |
+| `T1` | The default for multi-file, behavior, or tooling changes | Accepted plan, success criteria, evidence path, challenge helpers, and research or architecture triggers are explicit. | Drift is classified, the packet is current, and proof plus review say it is safe to keep building. | Final review and test evidence are current, with waivers written down if anything is bypassed. |
+| `T2` | Workflow, install, config, architecture, migration, security, or high-blast-radius work | Everything from `T1`, plus ADR status, decision ownership, rollback or reversibility notes, observability signals, and stop conditions. | Everything from `T1`, plus reopen architecture when shared boundaries, contracts, rollout, or rollback assumptions move. | Review, test, ADR, and rollout notes are all current before ship or merge. |
 
 ### Gates
 
-1. `Classify`
-2. `Plan Acceptance`
-3. `Challenge`
-4. `Architecture` when triggered
-5. `Execute Slice`
-6. `Prove And Review`
-7. `Merge And Completion`
+| Gate | What it decides | What must be true to pass |
+| --- | --- | --- |
+| `Gate 0 - Classify` | Which tier and operating mode fit the real risk | Tier, owner, packet location, and worktree choice are explicit. |
+| `Gate 1 - Plan Acceptance` | Whether the task is ready for broad implementation | The plan is resumable, success criteria are concrete, evidence is named, and research, architecture, ADR, and rollback triggers are explicit. |
+| `Gate 2 - Challenge` | Whether the framing survives clean-slate pressure | Clean-slate review runs when isolated helpers are available, or an explicit waiver records the fallback and reduced confidence. |
+| `Gate 3 - Architecture` | Whether shared boundaries and control surfaces are understood | Triggered architecture review, ADR state, rejected options, compatibility limits, and rollback or observability concerns are recorded. |
+| `Gate 4 - Execute Slice` | Whether the current slice can keep moving forward | The slice stays focused, drift is classified as `none`, `minor`, or `major`, and the packet says whether work can continue or must reopen a gate. |
+| `Gate 5 - Prove And Review` | Whether the slice is safe to build on | Validation covers the happy path plus a meaningful edge, failure, or regression case, and review checks acceptance-to-evidence traceability. |
+| `Gate 6 - Merge And Completion` | Whether the work is honestly ready to ship, merge, or stop | Final review, test evidence, ADR and rollout hygiene, waivers, and steward follow-up decisions are current. |
 
 ### Roles
 
-- one owner in the write lane
-- read-only helper lanes for planning support, clean-slate challenge, docs research, QA review, architecture review, code review, and continuity checks
-- `workflow steward` as a continuous-improvement role after the task, not a second owner during it
+| Role | Job |
+| --- | --- |
+| Owner | The one write lane. Owns the slice, the packet, drift calls, and the final in-flight decision. |
+| `planner` | Helps shape a resumable plan without opening a second write lane. |
+| `clean_slate_reviewer` | Challenges the framing before implementation locks in. |
+| `docs_researcher` | Verifies current workflow, Codex, or tooling facts when they may have changed. |
+| `qa_reviewer` | Checks proof quality, test levels, and failure coverage. |
+| `architecture_reviewer` | Read-only boundary and control-surface reviewer for triggered architecture work. |
+| `code_reviewer` | Clean-slate review at prove-and-review and merge gates. |
+| `context_keeper` | Helps with handoff, resume, and stale-packet recovery. |
+| `workflow_steward` | Post-task continuous-improvement lane. Not a second owner and not part of the normal in-flight write loop. |
+
+## Breaking Changes
+
+- The old `Quick / Standard / High-Risk` language is now a migration note only. The live workflow contract uses `T0 / T1 / T2`.
+- `T1` and `T2` now require explicit milestone continuation decisions. You do not keep stacking slices until drift, proof, review, and reopen status are current.
+- `T2` now treats ADRs, rollback ownership, reversibility limits, observability signals, and stop conditions as first-class planning inputs, not optional closeout notes.
+- `architecture_reviewer` is now an explicit triggered role for boundary, workflow, install, migration, compatibility, and control-surface changes.
+- `workflow_steward` is now an explicit post-task governance role for repeated misses, waivers, drift, or escaped defects.
+- Gate bypasses now require tracked waivers. Silent gate-skipping is no longer part of the intended workflow.
 
 ## Canonical Execution Docs
 
 For `T1` and `T2` work, use tracked execution docs as the shared source of truth:
 
 - top-level packet in [`docs/execution/`](docs/execution/)
-  - acceptable for one active local non-trivial slice
+  - compatibility local mode for one narrow non-trivial slice when no active branch task packet exists
 - task packets in [`docs/execution/tasks/`](docs/execution/tasks/)
-  - preferred for worktree-backed, handoff-heavy, automation-backed, or parallel non-trivial work
+  - default active packet for `codex/<task-id>` branches and preferred for worktree-backed, handoff-heavy, automation-backed, or parallel non-trivial work
+- `working-memory.md`
+  - refresh whenever the gate, milestone, decisions, drift, blockers, waivers, or next steps change
+- `plan.md`
+  - refresh before broad implementation starts and whenever scope, proof, ADR path, rollback story, or affected surfaces change
+- `test-report.md`
+  - refresh after each meaningful validation run with commands, behavior matrix, evidence, and gaps
+- `review-report.md`
+  - refresh after each meaningful review gate or at closeout
+- `backlog.md`
+  - deferred items only; never use it as an active board
+- `release-rollout-note.md`
+  - refresh when workflow, install, migration, rollout, or maintainer-facing behavior changes
 - ADRs under [`docs/adr/`](docs/adr/)
 - optional research note in [`docs/execution/research-note.md`](docs/execution/research-note.md)
   - use when current-source findings change the plan, proof, ADR, or rollout
 
 Use `.botbrigade/` only for local scratch. If a note matters to handoff, interruption recovery, or multi-agent continuity, copy it into the tracked execution docs.
+
+Root [`CURRENT_WORK.md`](CURRENT_WORK.md) and [`BACKLOG.md`](BACKLOG.md) are compatibility pointers only. Do not put active task state there.
 
 `T0` tasks stay lightweight. Only create the execution docs that materially help proof, handoff, or recovery.
 
@@ -314,16 +362,20 @@ On a real non-trivial task, the expected flow is:
 Use the repo-scoped app path when you can:
 
 - trust the repo so `.codex/config.toml` loads
-- use `/status` or `/debug-config` when you want to confirm the active config layers
+- use `/status` when you want to confirm the active config layers; in surfaces that expose it, `/debug-config` can help troubleshoot precedence
 - use a worktree for `T2`, for parallel non-trivial work, or for background writing automation
 - point Codex app local-environment setup at `./scripts/workflow/setup-worktree.sh`
+- remember that fresh Codex worktrees start detached HEAD; if the task will stay there, use **Create branch here** and name it `codex/<task-id>`
+- use `./scripts/workflow/setup-worktree.sh --task-id <task-id> --tier T1 --mode worktree --validate` when you want one combined packet-bootstrap and structural-validation command
 - create a worktree task packet with `./scripts/workflow/init-task-packet.sh --task-id <task-id> --tier T1 --mode worktree`
 - validate the checkout with `./scripts/workflow/validate-worktree.sh --task-id <task-id>`
 - run `./scripts/workflow/preflight.sh --task-id <task-id>` before broad implementation in a worktree-backed non-trivial task
+- add common actions in the Codex app settings when helpful; they show up in the top bar and run in the integrated terminal
+- keep canonical task state in tracked docs because ignored files do not move with handoff
 - rely on hooks when they are supported, but keep the fallback scripts handy for the same checks
 - use `/plan` for Gate 1
 - use `/review` and `/diff` at prove-and-review and merge gates
-- use `/agent`, `/resume`, `/fork`, and `/compact` to manage helper lanes and long-running work
+- use `/agent`, `/resume`, `/fork`, and `/compact` when your current Codex surface exposes them for helper lanes and long-running work
 
 The detailed stage-to-agent mapping lives in [`docs/codex-app-workflow.md`](docs/codex-app-workflow.md).
 The operational worktree rules live in [`docs/worktree-protocol.md`](docs/worktree-protocol.md).
@@ -332,6 +384,8 @@ The enforcement rules live in [`docs/workflow-enforcement.md`](docs/workflow-enf
 BotBrigade is the clearest demonstration of that workflow during development.
 
 The full global package is now best understood as a compatibility bridge. It gives BotBrigade the same baseline rules and helper-agent support every session, even before you explicitly invoke a skill, but the repo-scoped `.codex/` path is the preferred model for this repo.
+
+If you are updating the bridge, use [`package/codex-home/README.md`](package/codex-home/README.md) first so the bridge stays narrow and does not become a second authoring surface.
 
 ## Skill Surface
 

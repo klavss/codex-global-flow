@@ -9,6 +9,12 @@ General rules:
 - if a gate fails, route the work back to the right role instead of muddling forward
 - `major` drift reopens planning; boundary or control-surface drift also reopens architecture review
 
+Control summary:
+
+- before broad implementation starts, Gates 0, 1, 2, and Gate 3 when triggered must pass
+- before another meaningful slice continues, the latest Gates 4 and 5 must pass
+- before merge, ship, or completion, Gate 6 must pass
+
 ## Gate 0: Classify
 
 Objective:
@@ -48,13 +54,15 @@ Required artifact:
 - accepted execution brief
 - success criteria
 - acceptance-to-evidence trace
+- architecture-trigger checklist
 - constraints and assumptions
 - affected surfaces
 - milestones and review loops
 - validation strategy
 - research triggers
 - ADR requirement decision
-- rollback and observability notes for `T2`
+- ADR status and decision owner
+- rollback owner, rollback action, reversibility limits, stop condition, observability signals, and expected failure modes for `T2`
 
 Pass only if:
 
@@ -63,6 +71,7 @@ Pass only if:
 - the success criteria are concrete enough to be proven
 - the proof path is chosen before coding
 - any required ADR path is identified
+- any triggered architecture gate is identified instead of left implicit
 - `./scripts/workflow/preflight.sh` passes or the recorded waiver is explicit and reviewable
 
 Failure action:
@@ -91,6 +100,7 @@ Pass only if:
 - framework, API, tooling, or best-practice-sensitive claims were checked against current sources when needed
 - the accepted minimum validation set is explicit
 - open questions are small enough to carry safely
+- if research changed scope, proof, ADR path, or rollout, Gate 1 was refreshed before implementation continued
 
 Failure action:
 
@@ -106,11 +116,13 @@ Objective:
 Trigger this gate when the task changes:
 
 - workflow rules
-- install or uninstall behavior
+- install, uninstall, or bootstrap behavior
 - shared config shape
 - helper-agent topology
+- workflow gate or contract behavior
 - module or service boundaries
-- migration or rollback behavior
+- migration, rollback, or compatibility assumptions
+- new control surface, flag, mode, or operator step
 - architecture-sensitive or high-blast-radius surfaces
 
 Required artifact:
@@ -121,12 +133,13 @@ Required artifact:
 - rejected options worth remembering
 - compatibility or migration constraints
 - rollback and reversibility story
+- observability or stop-condition concerns when `T2` needs them
 
 Pass only if:
 
 - the boundary decision is explicit
 - the ADR requirement is satisfied or explicitly waived
-- rollback and compatibility assumptions are recorded before broad implementation starts
+- rollback, compatibility, and stop-condition assumptions are recorded before broad implementation starts
 
 Failure action:
 
@@ -144,13 +157,15 @@ Required artifact:
 - slice summary
 - changed files or diff summary
 - drift classification: `none`, `minor`, or `major`
+- why the drift class fits
 - reopened gate, if any
 - self-review note from `Builder` if local concerns were found
+- milestone continuation decision
 
 Drift classes:
 
 - `none`: the slice still fits the accepted plan and proof
-- `minor`: localized change inside the same tier and boundary
+- `minor`: localized change inside the same tier and boundary; update the packet and local checks before continuing
 - `major`: new surface, new boundary, tier increase, invalidated proof, or research that changes the plan
 
 Pass only if:
@@ -159,6 +174,7 @@ Pass only if:
 - `major` drift has been rerouted instead of hidden
 - the current milestone is still coherent enough to prove
 - `./scripts/workflow/audit-workflow.sh` would not flag a stale packet as the only source of truth for the current slice
+- the packet says whether the next slice may continue or which gate must reopen first
 
 Failure action:
 
@@ -179,6 +195,7 @@ Required artifact:
 - commands run
 - behavior matrix
 - acceptance-to-evidence trace update
+- acceptance-trace review
 - review findings with routing
 - clean-slate review status
 - `single-thread fallback` note and waiver when isolation was unavailable
@@ -189,6 +206,7 @@ Pass only if:
 - the current slice has no unresolved blocker findings
 - clean-slate review happened when the environment allowed it
 - fallback confidence is recorded honestly when isolation was unavailable
+- every accepted criterion has a named evidence path or an explicit waiver
 - the next slice would not be building on sand
 - `./scripts/workflow/commit-check.sh` passes before commit for non-trivial staged work
 
@@ -213,6 +231,7 @@ Required artifact:
 - `Finaliser` disposition: `ship`, `ship-with-known-risk`, or `hold`
 - unresolved waivers and residual risks
 - workflow-retro signals for escaped defects, repeated findings, or recurring waivers when relevant
+- workflow steward follow-up decision when those retro signals cross the reuse threshold
 - ADR state for required decisions
 - docs, changelog, rollout-note, and backlog decisions
 - rollback owner and stop condition for `T2`

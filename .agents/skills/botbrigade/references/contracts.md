@@ -14,11 +14,13 @@ Lead should maintain:
 - accepted execution brief
 - accepted plan version
 - drift class
+- drift rationale
 - waiver log
 - waiver IDs that match any recorded bypasses
 - isolation status for challenge, review, and final closeout
 - open findings by owner
 - residual risks
+- milestone continuation decision
 
 Lead closing note should include:
 
@@ -44,6 +46,7 @@ Planner output:
 - tier check
 - success criteria
 - acceptance-to-evidence trace
+- architecture-trigger checklist
 - constraints and assumptions
 - non-goals
 - affected surfaces
@@ -51,7 +54,9 @@ Planner output:
 - validation strategy
 - research triggers
 - ADR requirement
+- ADR status and decision owner
 - rollback and observability expectations when relevant
+- rollback owner, stop condition, and expected failure modes when relevant
 - link to `research-note.md` when a trigger fired and the findings changed the task
 
 ## Docs Researcher
@@ -71,6 +76,7 @@ Docs Researcher output:
 - short finding summary
 - explicit plan impact
 - explicit ADR impact
+- explicit reopen impact when the finding forces planning or architecture review to reopen
 
 ## Plan Reviewer
 
@@ -101,10 +107,11 @@ Architecture Reviewer input:
 Architecture Reviewer output:
 
 - boundary findings
+- triggered-checklist confirmation
 - stability constraints
 - rejected options worth recording
 - ADR or architecture-note recommendation
-- rollback, reversibility, or compatibility concerns
+- rollback, reversibility, compatibility, or observability concerns
 
 ## Builder
 
@@ -120,8 +127,10 @@ Builder output per slice:
 - changed files summary
 - verification commands run
 - drift class
+- drift rationale
 - reopened gate if needed
 - self-review notes on duplication, coupling, config, rollback, and observability
+- milestone continuation recommendation
 
 ## Validator
 
@@ -135,11 +144,15 @@ Validator input:
 
 Validator output:
 
+- changed surface and chosen test level
+- why that level is enough
 - stored in the active `test-report.md`
 - commands run
 - behavior matrix
 - acceptance-to-evidence trace update
 - meaningful break attempts
+- happy-path coverage
+- edge, failure, or regression coverage
 - rollback or observability checks when relevant
 - known coverage gaps
 - enough detail that `./scripts/workflow/commit-check.sh` and `ship-check.sh` have clear tracked evidence to point at
@@ -158,7 +171,10 @@ Reviewer output:
 
 - stored in the active `review-report.md`
 - clean-slate review mode or `single-thread fallback`
+- inputs reviewed and whether packet-only review was possible
 - findings with severity and routing
+- acceptance-trace review
+- ADR state when relevant
 - milestone decision
 - reopened gate when needed
 - residual risk and waiver notes
@@ -200,6 +216,7 @@ Finaliser output:
 - acceptance criteria still missing evidence
 - residual risks
 - confidence note, especially if isolation was unavailable
+- workflow steward follow-up status when recurring patterns were found
 - confirmation that `./scripts/workflow/ship-check.sh` passed or that a tracked waiver explains the bypass
 
 ## Workflow Steward
@@ -216,4 +233,5 @@ Workflow Steward output:
 - backlog follow-up or workflow ADR recommendation
 - repeated failure pattern summary
 - workflow guardrail suggestions
+- trigger threshold that caused the follow-up
 - recommended smallest reusable fix: `AGENTS.md`, template, hook or rule, backlog, or ADR

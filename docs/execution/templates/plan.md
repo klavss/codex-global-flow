@@ -1,5 +1,11 @@
 # Plan Template
 
+Use this file as the accepted execution contract for the current slice.
+
+A fresh agent should be able to resume from the working tree and this plan alone.
+
+Refresh it before broad implementation starts and whenever scope, proof, ADR path, rollback story, or affected surfaces change.
+
 ## Objective
 
 Verified:
@@ -25,12 +31,16 @@ Verified:
 - A fresh agent can resume from the working tree and this plan alone.
 - The accepted brief, success criteria, and proof path do not conflict.
 - Risks, non-goals, and affected surfaces are explicit enough to build responsibly.
+- Triggered architecture review, ADR state, and `T2` rollback or observability notes are explicit before broad implementation starts.
 
 ## Success Criteria
 
-| Acceptance criterion | Planned evidence | Evidence owner | Status |
-| --- | --- | --- | --- |
-|  |  |  |  |
+Rule:
+- Each row should describe a concrete user-visible or maintainer-visible outcome, name the exact evidence that should prove it, and name at least one meaningful failure, bypass, or regression case the proof should catch.
+
+| Acceptance criterion | Planned evidence | Failure or regression case to cover | Evidence owner | Status |
+| --- | --- | --- | --- | --- |
+|  |  |  |  |  |
 
 ## Constraints And Assumptions
 
@@ -55,6 +65,7 @@ Inferred:
 | migration or data-model change |  |  |  |  |
 | testing-strategy uncertainty |  |  |  |  |
 | UX, DX, or operator-surface choice |  |  |  |  |
+| Codex capability or tooling behavior |  |  |  |  |
 | unknown or evolving domain |  |  |  |  |
 
 Research update rule:
@@ -62,16 +73,31 @@ Research update rule:
 - If research only confirms the current plan, summarize that here instead of creating extra noise.
 - If research changes an architecture, dependency, control-surface, migration, or rollback decision, update the ADR too.
 
+## Architecture And Control-Surface Triggers
+
+- Architecture gate required:
+- Triggered by:
+- Stable boundaries or invariants:
+- Rejected options worth recording:
+- Compatibility, migration, or control-surface constraints:
+
 ## ADR And Architecture Decision Record
 
 - ADR required:
 - Why:
 - Path:
+- Status:
+- Decision owner:
 
 ## Rollback, Reversibility, And Observability
 
 Verified:
-- Record rollback path, stop condition, and required signals when relevant.
+- Rollback owner:
+- Rollback action:
+- Reversibility limits:
+- Stop condition:
+- Observability signals to watch:
+- Expected failure modes:
 
 ## Affected Surfaces
 
@@ -84,6 +110,9 @@ Verified:
 3. [ ] Next slice or architecture reopen if needed.
 4. [ ] Merge and completion closeout.
 
+Continuation rule:
+- Do not continue to the next meaningful slice until the packet, proof notes, review notes, drift rationale, and reopen status are current.
+
 ## Codex App Routing
 
 - Owner lane:
@@ -95,7 +124,7 @@ Verified:
 
 ## Validation Strategy
 
-- List planned tests, checks, manual proof steps, and anti-cases.
+- List exact commands, manual proof steps, the happy path, and at least one meaningful edge, failure, or regression check.
 
 ## Docs, Rollout, And Deferred Impact
 
@@ -103,4 +132,4 @@ Verified:
 
 ## Resume Guide
 
-- Write enough detail that a fresh agent can resume from the working tree and this plan alone.
+- Write enough detail that a fresh agent can resume from the working tree and this plan alone without scanning the whole thread.

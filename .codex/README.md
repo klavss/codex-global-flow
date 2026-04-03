@@ -1,30 +1,52 @@
 # Codex Repo Setup
 
-This repo uses trusted repo-scoped Codex surfaces.
+This folder owns the repo-scoped Codex app wiring for Workflow V2.
+
+## What This Folder Owns
+
+- [`config.toml`](config.toml)
+  - repo-scoped Codex config that loads only in trusted clones
+- [`agents/`](agents/)
+  - the canonical helper-role definitions for this repo
+- [`hooks.json`](hooks.json)
+  - the repo hook path when the current Codex build supports hooks
+
+This folder does not own the whole workflow contract.
+
+- [`../AGENTS.md`](../AGENTS.md)
+  - repo policy, tiers, proof expectations, and bridge posture
+- [`../docs/codex-app-workflow.md`](../docs/codex-app-workflow.md)
+  - detailed stage mapping, slash-command guidance, and migration notes
+- [`../.agents/skills/`](../.agents/skills/)
+  - canonical skill source
+- [`../package/codex-home/`](../package/codex-home/)
+  - temporary compatibility bridge for the older full-install path
 
 ## Trust First
 
 Trust the repo so [config.toml](config.toml) and the custom agents under [agents/](agents/) can load.
 
-## Recommended Worktree Setup
+Use `/status` if you want to confirm that the repo config is active. In surfaces that expose it, `/debug-config` can help troubleshoot config precedence.
 
-The official Codex docs say local environments can run setup scripts automatically for new worktrees and store their generated config somewhere inside `.codex/`.
+## Quick Start In The Codex App
 
-The current published docs do not name that generated filename, so this repo ships the exact scripts and commands instead of guessing the hidden config shape.
+Local environments and actions are configured in the Codex app settings. The official docs say the generated local-environment config lives under `.codex/`, but they do not currently publish a stable generated filename.
 
-Recommended setup script in the Codex app:
+Because of that, this repo treats the commands below as the canonical shared setup surface.
+
+For non-trivial work:
 
 ```bash
 ./scripts/workflow/setup-worktree.sh
-```
-
-Recommended actions in the Codex app:
-
-```bash
+./scripts/workflow/setup-worktree.sh --task-id <task-id> --tier T1 --mode worktree --validate
 ./scripts/workflow/init-task-packet.sh --task-id <task-id> --tier T1 --mode worktree
 ./scripts/workflow/validate-worktree.sh --task-id <task-id>
-./scripts/workflow/run-repo-tests.sh
+./scripts/workflow/preflight.sh --task-id <task-id>
 ```
+
+That path bootstraps tracked execution packets. It does not create `.botbrigade/`, because scratch space is optional and non-canonical.
+
+If the work stays on the worktree, create the branch there and use `codex/<task-id>`. Fresh Codex worktree threads start in detached HEAD by default.
 
 ## Progressive Enforcement
 
@@ -48,7 +70,15 @@ Use these repo scripts as the deterministic fallback:
 ./scripts/workflow/ship-check.sh
 ```
 
-For the full operating rules, use:
+## Helper-Lane Rule
+
+Helper agents in `.codex/agents/` are explicit tools for the owner to invoke.
+
+- They are not automatic background lanes.
+- They do not replace the one-owner write lane.
+- The detailed gate-to-agent mapping lives in [`../docs/codex-app-workflow.md`](../docs/codex-app-workflow.md).
+
+## Read Next
 
 - [`../docs/codex-app-workflow.md`](../docs/codex-app-workflow.md)
 - [`../docs/worktree-protocol.md`](../docs/worktree-protocol.md)

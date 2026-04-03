@@ -43,7 +43,7 @@ Specifically:
 - register the repo-local BotBrigade skills from `.codex/config.toml`
 - keep `.agents/skills/*` as the canonical skill source
 - keep `package/codex-home/*` as a temporary compatibility bridge for the current global install flow
-- do not force the full-install bridge to rename or replace its existing helper tables in this phase
+- keep the bridge narrow: use it for installer-owned config fragments and migration notes, not for new workflow authoring
 
 ## Consequences
 
@@ -53,11 +53,12 @@ Positive:
 - The workflow stages now map to explicit repo-scoped agents.
 - The write lane stays singular by default because all reviewer, research, context, and workflow-steward lanes are read-only.
 - The repo can evolve its app-facing workflow without making global config the source of truth.
+- The full-install bridge can now stay compatible without pretending to be the primary design surface.
 
 Tradeoffs:
 
-- There is a temporary naming split between repo-scoped canonical agents and the older globally-installed bridge helpers.
 - The bridge can still drift if it is not kept honest by tests and docs.
+- Maintainers still need to decide carefully whether a change belongs in repo-scoped `.codex/` or in the bridge fragment.
 - Users must trust the repo for `.codex/config.toml` to load.
 
 ## Rejected Options
@@ -89,10 +90,10 @@ Stop condition:
 ## Compatibility And Migration
 
 - Trusted repo path is now the preferred path for this repo.
-- Existing full-install users can keep using the bridge while the later installer migration work lands.
-- The bridge remains uninstallable because this phase does not rename its managed tables yet.
+- Existing full-install users can keep using the bridge, but new workflow authoring belongs in repo-scoped `.codex/` and docs.
+- The bridge remains uninstallable and manifest-managed, and later work aligned managed helper names to the canonical Workflow V2 set.
 
 ## Follow-Up
 
-- Follow through with manifest-aware migration before changing the global install helper names. This landed later in ADR-0008.
+- Keep bridge docs, installer metadata, and tests honest about what is canonical versus bridge-only.
 - Keep reducing duplicate package surfaces so repo-local sources stay authoritative.

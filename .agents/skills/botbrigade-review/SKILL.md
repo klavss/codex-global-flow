@@ -18,7 +18,7 @@ Use this for review-only BotBrigade work.
 ## Rules
 
 - stay read-only unless the user explicitly asks for fixes after findings
-- use the active `review-report.md` in the current execution packet when the repo has one
+- use the active `review-report.md` in the current execution packet when the repo has one; default to the branch task packet when `docs/execution/tasks/<task-id>/` is active
 - use fresh review helpers when the environment permits
 - prefer `code_reviewer`, `qa_reviewer`, and `docs_researcher` lanes when the repo's `.codex` helpers are available
 - record whether the review was isolated or in `single-thread fallback`

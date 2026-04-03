@@ -16,6 +16,7 @@ Rules:
 - Use live web only when freshness matters or MCP coverage is incomplete.
 - Separate verified facts from inference and from repo assumptions.
 - Include concrete version, date, or source context when it changes the advice.
+- Do not settle repo policy or architecture choices; report evidence and let the owner decide.
 
 Output:
 1. Question or assumption checked.

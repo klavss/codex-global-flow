@@ -3,66 +3,69 @@
 ## Objective
 
 Verified:
-- Make the repo GitHub-ready and locally installable like before by fixing the remaining install and compatibility bridge mismatch.
+- Implement Phase 1 of Workflow V2 by replacing the split or fragile working-memory model with one tracked, durable artifact system that supports worktrees, handoff, interruption recovery, and multi-agent collaboration.
 
 ## Tier And Entry Check
 
-- Task ID: `workflow-v2-install-bridge`
+- Task ID: `workflow-v2-phase-1-artifacts`
 - Selected tier: `T2`
-- Why this tier: the slice changed install ownership behavior, managed helper topology, upgrade migration, and uninstall safety
-- Why a lower tier is not enough: the blast radius crosses global Codex config management, compatibility migration, and user-facing install behavior
+- Why this tier: the slice changes workflow rules, tracked artifact ownership, compatibility shims, templates, enforcement behavior, and maintainer-facing documentation
+- Why a lower tier is not enough: the blast radius crosses architecture, control surfaces, migration shims, and proof expectations
 - Owner: main Codex write lane
-- Isolation expectation: keep one owner in the write lane; use single-thread fallback for this slice because delegated helper lanes were not explicitly requested
-- Execution packet: top-level `docs/execution/*.md` packet for this single local slice
+- Isolation expectation: keep one owner in the write lane; record `single-thread fallback` because helper agents cannot be spawned unless the user explicitly asks for delegation
+- Execution packet: top-level `docs/execution/*.md` compatibility local-mode mirror of the current Phase 1 slice
 
 ## Accepted Execution Brief
 
 Verified:
-- Inspect the current install, uninstall, manifest, packaged config, and GitHub install docs deeply.
-- Replace the legacy helper-name bridge with the canonical Workflow V2 helper topology for the full install path.
-- Add safe upgrade behavior so existing installs do not keep stale managed files or config tables.
-- Keep the repo-first Workflow V2 model and BotBrigade identity already in place.
+- Reuse the existing `docs/execution/` and `docs/adr/` structure as the canonical tracked artifact system instead of inventing a second model.
+- Remove or neutralize any remaining live guidance that treats ignored files or root shims as shared workflow memory.
+- Strengthen the templates, scripts, and tests so the canonical artifact model is operational, resumable, and auditable.
+- Preserve lightweight `T0` behavior and the top-level local packet mode for one narrow local non-trivial slice.
 
 ## Plan Acceptance Criteria
 
 - A fresh agent can resume from the working tree and this plan alone.
-- The accepted brief, success criteria, and proof path do not conflict.
-- The implementation scope stays on install and compatibility behavior, not another broad workflow redesign.
+- The accepted scope is clear enough to update docs, scripts, tests, and shims without reopening broader workflow design.
+- The shared memory story is singular: tracked `docs/execution/` plus `docs/adr/` are canonical, and `.botbrigade/` is scratch only.
+- The proof plan is concrete enough to show the contract change is real, not only described.
 
 ## Success Criteria
 
 | Acceptance criterion | Planned evidence | Evidence owner | Status |
 | --- | --- | --- | --- |
-| A fresh full install wires the canonical Workflow V2 helper names instead of the legacy bridge-only names. | Updated `package/install-spec.json`, packaged workflow fragment, and package tests. | `Builder` | `passed` |
-| Reinstalling over an older install safely removes stale managed helper files and config tables. | Manifest-aware package-manager logic plus migration tests. | `Builder` | `passed` |
-| Uninstall still restores or preserves user-owned state correctly after the migration. | Package-manager tests covering backup and restore behavior. | `Validator` | `passed` |
-| The README truthfully documents clone-and-install and upgrade behavior for GitHub users. | Updated install docs and compatibility notes. | `Documenter` | `passed` |
-| The full repo suite still passes after the install-bridge changes. | `python3 -m unittest discover -s tests -p 'test_*.py'`. | `Validator` | `passed` |
+| Every live workflow surface treats tracked execution docs as the canonical shared memory and `.botbrigade/` as scratch only. | Updated docs and skill refs plus `tests.test_workflow_integrity` | owner | `passed` |
+| Root compatibility shims no longer act like active boards. | `CURRENT_WORK.md` and `BACKLOG.md` become migration pointers instead of live task memory. | owner | `passed` |
+| The execution templates are operational enough for handoff and interruption recovery. | Updated templates plus integrity tests that check the required sections and guidance. | owner | `passed` |
+| Workflow scripts and checks reinforce the canonical packet model instead of scratch-first behavior. | Updated setup, validate, and guard scripts plus the workflow test suites. | owner | `passed` |
+| The repo can prove the contract with tests and workflow checks. | Workflow guard scripts plus targeted suites and the full repo suite. | owner | `passed` |
 
 ## Constraints And Assumptions
 
 Verified:
-- Keep diffs scoped to install and compatibility behavior plus the docs and tests needed to prove it.
-- Preserve one owner in the write lane.
-- Keep the repo-first `.codex/` model canonical even if the full install path becomes more coherent.
-- Prefer a reversible migration over a hard break.
+- Keep the slice focused on workflow-contract surfaces, not unrelated product or package cleanup.
+- Preserve lightweight behavior for `T0` tasks.
+- Keep compatibility shims explicit instead of silently removing them.
+- Do not rely on ignored scratch notes for any shared continuity claim.
 
 Inferred:
-- The smallest useful finish is safe migration from legacy helper names to canonical names, not another package format rewrite.
+- The strongest path is to harden the current tracked artifact model rather than replacing it again.
+- Updating ADR-0001 is sufficient for the durable Phase 1 decision record.
 
 ## Non-Goals
 
-- No new workflow-core redesign.
-- No new remote installer or packaging backend.
-- No live automation scheduling work.
+- No new recurring automation schedules.
+- No new global-install redesign beyond the docs and checks needed to keep the artifact model honest.
+- No attempt to archive or normalize every historical execution packet in this slice.
 
 ## Research Triggers
 
 | Trigger category | Why it applies here | Source to check | Owner | Status |
 | --- | --- | --- | --- | --- |
-| migrations or data-model changes | the install manifest and managed helper topology needed safe upgrade behavior | local package-manager code and existing manifest contract | main thread | `done` |
-| UX, DX, or operator-surface choice | GitHub clone-and-install behavior and helper discoverability changed user setup | local docs and install scripts | main thread | `done` |
-| testing-strategy uncertainty | the migration path needed strong reinstall and uninstall proof | local package tests | main thread | `done` |
+| major architecture decision | the slice finalizes the canonical tracked-memory contract and the role of compatibility shims | local ADRs, design docs, workflow docs, and scripts | owner | `done` |
+| migration or data-model change | root shims, task packets, and scratch semantics are part of repo migration behavior | local docs, templates, and enforcement scripts | owner | `done` |
+| testing-strategy uncertainty | the repo needs the smallest useful checks that prove template and script integrity | `tests/test_workflow_integrity.py`, `tests/test_workflow_enforcement.py`, and `scripts/workflow/workflow_guard.py` | owner | `done` |
+| UX, DX, or operator-surface choice | README, setup scripts, and Codex app docs must explain canonical versus scratch behavior clearly | `README.md`, `.codex/README.md`, `docs/codex-app-workflow.md`, and `docs/worktree-protocol.md` | owner | `done` |
 
 Research update rule:
 - Create or refresh `research-note.md` only when a trigger fires and the findings could change scope, proof, risks, ADRs, or rollout.
@@ -72,75 +75,76 @@ Research update rule:
 ## ADR And Architecture Decision Record
 
 - ADR required: yes
-- Why: this slice changed install behavior, compatibility migration, and the packaged helper topology
-- Path: `docs/adr/ADR-0008-install-bridge-helper-topology-and-manifest-migration.md`
+- Why: this slice changes the workflow contract, tracked artifact ownership, compatibility shims, and control-surface expectations
+- Path: `docs/adr/ADR-0001-canonical-execution-artifacts.md`
 
 ## Rollback, Reversibility, And Observability
 
 Verified:
-- Rollback path is package-level: revert the install-spec, package-manager migration logic, package tests, and related docs together if the new install bridge proves unsafe.
-- Stop condition: hold merge or completion if reinstall, uninstall, or backup-restore behavior becomes ambiguous.
-- Required signals: passing package-manager tests, passing workflow scripts, and passing the full repo suite.
+- Roll back this slice by reverting the workflow docs, templates, scripts, integrity tests, and ADR-0001 together if the new contract proves confusing or overly strict.
+- Stop and hold completion if the docs, scripts, and tests no longer agree on what is canonical.
+- Required signals are passing `preflight`, `validate-worktree`, `audit-workflow`, `commit-check`, `ship-check`, the targeted workflow tests, and the full repo suite.
 
 ## Affected Surfaces
 
-- `docs/execution/working-memory.md`
-- `docs/execution/plan.md`
-- `package/install-spec.json`
-- `package/codex-home/config.workflow.toml`
-- `scripts/package_manager.py`
+- `CURRENT_WORK.md`
+- `AGENTS.md`
 - `README.md`
-- `skills/README.md`
+- `docs/execution/**`
+- `docs/adr/ADR-template.md`
+- `docs/adr/ADR-0001-canonical-execution-artifacts.md`
+- `docs/worktree-protocol.md`
 - `docs/codex-app-workflow.md`
-- `.agents/skills/botbrigade/references/codex-stack.md`
-- `docs/workflow-v2-design.md`
-- `docs/execution/backlog.md`
-- `docs/adr/ADR-0003-repo-scoped-codex-config-and-agent-topology.md`
-- `docs/adr/ADR-0007-final-workflow-v2-stabilization-and-bridge-deferral.md`
-- `docs/adr/ADR-0008-install-bridge-helper-topology-and-manifest-migration.md`
-- `tests/test_package_manager.py`
+- `.codex/README.md`
+- `.agents/skills/botbrigade/**`
+- `scripts/workflow/setup-worktree.sh`
+- `scripts/workflow/init-task-packet.sh`
+- `scripts/workflow/validate-worktree.sh`
+- `scripts/workflow/workflow_guard.py`
 - `tests/test_workflow_integrity.py`
-- closeout artifacts under `docs/execution/`
+- `tests/test_workflow_enforcement.py`
+- `tests/test_package_manager.py`
 
 ## Milestones And Review Loops
 
-1. [x] Inspect the current install, uninstall, manifest, and README surfaces.
-2. [x] Implement manifest-aware migration from legacy helper names to canonical Workflow V2 names.
-3. [x] Refresh full-install docs so GitHub clone-and-install stays honest.
-4. [x] Rerun package tests, workflow scripts, and the full suite.
-5. [x] Refresh ADR and closeout artifacts with residual risks.
+1. [x] Refresh the active execution packet and ADR path for the Phase 1 slice.
+2. [x] Update the templates, shims, docs, skill references, and prompts so the tracked packet is the only durable shared memory model.
+3. [x] Tighten scripts and checks around task-packet integrity, resumability, and scratch-only `.botbrigade/` behavior.
+4. [x] Run workflow checks and targeted tests, then expand to the full suite if the final diff justifies it.
+5. [x] Refresh closeout artifacts with the exact evidence, migration notes, compatibility shims, and residual risks.
 
 ## Codex App Routing
 
 - Owner lane: main Codex thread
-- Recommended repo `.codex` helpers: none for this slice because the task proceeded under recorded single-thread fallback
+- Recommended repo `.codex` helpers: none for this slice because the environment required recorded `single-thread fallback`
 - Useful slash commands: `/status`, `/diff`, `/review`
-- Suggested branch: `codex/workflow-v2-install-bridge`
-- Suggested worktree: `../worktrees/workflow-v2-install-bridge`
-- Handoff or resume note: start with the install spec, package manager, and package tests
+- Suggested branch: `codex/workflow-v2-review`
+- Suggested worktree: `../worktrees/workflow-v2-review`
+- Handoff or resume note: start with the active task packet on branch-backed work; use this top-level packet only as the compatibility local-mode mirror
 
 ## Validation Strategy
 
-- Run the workflow scripts:
-  - `./scripts/workflow/preflight.sh`
-  - `./scripts/workflow/audit-workflow.sh`
-  - `./scripts/workflow/commit-check.sh`
-  - `./scripts/workflow/ship-check.sh`
-- Run targeted suites:
-  - `python3 -m unittest tests.test_package_manager -v`
+- Workflow guard commands:
+  - `./scripts/workflow/preflight.sh --task-id workflow-v2-review`
+  - `./scripts/workflow/validate-worktree.sh --task-id workflow-v2-review`
+  - `./scripts/workflow/audit-workflow.sh --task-id workflow-v2-review`
+  - `./scripts/workflow/commit-check.sh --task-id workflow-v2-review`
+  - `./scripts/workflow/ship-check.sh --task-id workflow-v2-review`
+- Targeted suites:
   - `python3 -m unittest tests.test_workflow_integrity -v`
   - `python3 -m unittest tests.test_workflow_enforcement -v`
-- Run the full suite:
+  - `python3 -m unittest tests.test_package_manager -v`
+- Full suite:
   - `python3 -m unittest discover -s tests -p 'test_*.py'`
 
 ## Docs, Rollout, And Deferred Impact
 
-- This slice resolves the main shipped install mismatch.
-- The final closeout should clearly separate what is now install-safe from any remaining optional polish, such as live automation dogfooding and package-surface cleanup.
-- Package-surface cleanup beyond the shipped bridge, such as duplicate `AGENTS.md` ownership, stays deferred.
+- This slice refreshed user-facing and maintainer-facing docs because it changed what is canonical, what is scratch, and how compatibility shims behave.
+- No `CHANGELOG.md` update is currently expected because this repo does not use one as the live release-history surface.
+- The long-term fate of the top-level local packet remains deferred to backlog and later dogfooding.
 
 ## Resume Guide
 
-- Start with `docs/execution/working-memory.md` for the current scope and waiver.
-- Then inspect `package/install-spec.json`, `scripts/package_manager.py`, and `tests/test_package_manager.py`.
-- Finish by rerunning package tests, workflow scripts, and the full suite if anything changes.
+- On branch-backed non-trivial work, start with `docs/execution/tasks/<task-id>/`.
+- Use this top-level packet only when no task packet is active and you need the local-mode compatibility path.
+- The most important closeout evidence for this slice lives in `docs/execution/test-report.md`, `docs/execution/review-report.md`, `docs/execution/release-rollout-note.md`, and ADR-0001.

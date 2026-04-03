@@ -44,6 +44,10 @@ Map it like this:
 
 If the task ID is already taken, add a short suffix such as `-2` or a date suffix.
 
+Fresh Codex worktree threads start in detached HEAD by default.
+
+If you plan to keep working on the worktree instead of handing off immediately, use **Create branch here** and move onto `codex/<task-id>` before the task becomes long-lived.
+
 ## When A New Worktree Is Required
 
 Open a new worktree when any of these are true:
@@ -69,14 +73,24 @@ The Codex app supports local-environment setup scripts for new worktrees. In thi
 That script is intentionally safe and lightweight. It:
 
 - checks the repo bootstrap requirements
-- ensures the scratch directory exists
-- ensures the shared execution-packet folder exists
+- ensures the tracked task-packet folder exists
+- can also bootstrap and validate a named task packet once you know the task ID
 - tells you the next commands to run
+
+The official local-environments docs also say the generated local-environment config can live inside `.codex/` and be shared with the repo.
+
+This repo does not check in a generated local-environment config file yet, because the published docs still do not name a stable generated filename or schema.
 
 Because the app's setup script is static, task-specific packet creation is a second step:
 
 ```bash
 ./scripts/workflow/init-task-packet.sh --task-id <task-id> --tier T1 --mode worktree
+```
+
+If you already know the task ID, you can combine the bootstrap and structural validation steps:
+
+```bash
+./scripts/workflow/setup-worktree.sh --task-id <task-id> --tier T1 --mode worktree --validate
 ```
 
 ## Before Implementation Starts In A New Worktree
@@ -86,16 +100,17 @@ All of these must be true before broad implementation starts:
 1. The repo is trusted so `.codex/config.toml` can load.
 2. The worktree bootstrap script has run, either automatically through a local environment or manually.
 3. The task has a stable task ID.
-4. The execution packet exists at `docs/execution/tasks/<task-id>/`.
-5. `working-memory.md` and `plan.md` in that packet are refreshed enough for a fresh agent to resume.
-6. For `T2`, the ADR path and rollback or observability expectations are recorded before broad implementation starts.
-7. The worktree passes the structural validation command:
+4. If the thread will stay on the worktree, use **Create branch here** and move off detached HEAD onto `codex/<task-id>`.
+5. The execution packet exists at `docs/execution/tasks/<task-id>/`.
+6. `working-memory.md` and `plan.md` in that packet are refreshed enough for a fresh agent to resume.
+7. For `T2`, the ADR path and rollback or observability expectations are recorded before broad implementation starts.
+8. The worktree passes the structural validation command:
 
 ```bash
 ./scripts/workflow/validate-worktree.sh --task-id <task-id>
 ```
 
-8. The task packet passes the strict workflow preflight:
+9. The task packet passes the strict workflow preflight:
 
 ```bash
 ./scripts/workflow/preflight.sh --task-id <task-id>
@@ -112,11 +127,13 @@ For worktree-backed or parallel non-trivial tasks, the canonical shared task mem
 - `docs/execution/tasks/<task-id>/backlog.md`
 - `docs/execution/tasks/<task-id>/release-rollout-note.md`
 
-Use the top-level `docs/execution/*.md` packet only when there is one active local non-trivial slice and no competing packet.
+Use the top-level `docs/execution/*.md` packet only when there is one active local non-trivial slice and no active branch task packet.
 
-`.botbrigade/` remains scratch only.
+`.botbrigade/` remains optional scratch only. The bootstrap scripts do not create it.
 
 Do not treat ignored scratch notes as handoff-safe.
+
+Handoff uses Git operations, and `.gitignore` files do not move with the thread. That is one reason the packet stays canonical and `.botbrigade/` stays scratch-only.
 
 ## Handoff Protocol
 
@@ -134,6 +151,12 @@ Before handoff:
 3. Record the current gate, milestone, drift class, blockers, waivers, and next step.
 4. Record which validations already ran and which still need to happen.
 5. Use `context_keeper` when available.
+
+Handoff safety notes:
+
+- Git only lets one checkout hold the same branch at a time.
+- Files ignored by `.gitignore` do not move with the thread.
+- If a worktree is still in detached HEAD, create the task branch before long-lived work stays there.
 
 The next agent should be able to resume from the working tree plus the packet without reading the full thread.
 
@@ -179,8 +202,9 @@ If the Codex app local environment is unavailable or incomplete:
 
 3. Initialize the task packet manually.
 4. Run the validation script manually.
+5. If the worktree still cannot run because it depends on local-only or ignored files, hand the thread off to `Local` instead of inventing hidden setup.
 
-If worktrees themselves are unavailable, stay in `Local` mode, keep one owner, and still create a task packet for `T1` or `T2` when handoff or interruption is likely.
+If worktrees themselves are unavailable, stay in `Local` mode, keep one owner, and still create a task packet for `T1` or `T2` when handoff or interruption is likely. Use the top-level packet only when no task packet is active.
 
 ## Validation Commands
 
@@ -188,6 +212,7 @@ Use these commands during bootstrap and closeout:
 
 ```bash
 ./scripts/workflow/setup-worktree.sh
+./scripts/workflow/setup-worktree.sh --task-id <task-id> --tier T1 --mode worktree --validate
 ./scripts/workflow/init-task-packet.sh --task-id <task-id> --tier T1 --mode worktree
 ./scripts/workflow/validate-worktree.sh --task-id <task-id>
 ./scripts/workflow/preflight.sh --task-id <task-id>
@@ -201,12 +226,16 @@ Use these commands during bootstrap and closeout:
 
 The official docs say actions are configured in the Codex app settings and stored somewhere inside `.codex/`, but the current docs do not publish the generated filename.
 
+The same docs also say actions appear in the Codex app top bar and run inside the integrated terminal.
+
 Because of that, this repo ships the action commands and scripts, not an invented config file format.
 
 Recommended actions to add in the app:
 
 - `Bootstrap Worktree`
   - `./scripts/workflow/setup-worktree.sh`
+- `Bootstrap Task Packet`
+  - `./scripts/workflow/setup-worktree.sh --task-id <task-id> --tier T1 --mode worktree --validate`
 - `Init Task Packet`
   - `./scripts/workflow/init-task-packet.sh --task-id <task-id> --tier T1 --mode worktree`
 - `Validate Worktree`
@@ -227,6 +256,7 @@ Use this simple rule:
 - interactive work stays with the owner in `Local` or `Worktree`
 - background writing work gets its own worktree and branch
 - background read-only audits can stay local if they do not change files
+- local automation can modify files you are actively editing, so do not use it for background writing when isolation matters
 
 For writing automations:
 
@@ -235,5 +265,6 @@ For writing automations:
 - give it its own task packet
 - make it pass `./scripts/workflow/preflight.sh --task-id <task-id>` before broad implementation and `./scripts/workflow/ship-check.sh --task-id <task-id>` before final push or PR creation
 - do not let it share the active write lane with a human task on the same branch
+- remember that background runs inherit the default sandbox settings, so full-access automation carries more risk than read-only or restricted modes
 
 This keeps automation helpful without letting it quietly collide with active human work.

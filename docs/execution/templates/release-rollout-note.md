@@ -1,5 +1,7 @@
 # Release And Rollout Note Template
 
+Use this file when workflow, install, migration, rollout, or maintainer-facing behavior changes.
+
 ## Change Summary
 
 Verified:

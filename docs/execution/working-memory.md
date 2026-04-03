@@ -2,56 +2,57 @@
 
 ## Task Snapshot
 
-- Task ID: `workflow-v2-install-bridge`
-- Task: Make the repo GitHub-ready and locally installable again by aligning the full install bridge with the canonical Workflow V2 agent topology and adding safe upgrade behavior.
+- Task ID: `workflow-v2-phase-1-artifacts`
+- Task: Implement Phase 1 of Workflow V2 by making tracked execution artifacts the canonical, durable shared memory for worktrees, handoff, interruption recovery, and multi-agent collaboration.
 - Tier: `T2`
 - Owner: main Codex write lane
 - Current gate: `Gate 6 - Merge And Completion`
-- Current milestone: close the install-and-compatibility slice with passing package proof and refreshed install docs
-- Isolation mode: `single-thread fallback`; this slice followed the BotBrigade gate model in one thread because the current request did not explicitly ask for delegated helper lanes
-- Execution packet: top-level `docs/execution/*.md` packet for this single local slice
-- Worktree or branch: `codex/workflow-v2`
+- Current milestone: close the Phase 1 artifact-contract slice with passing workflow checks, passing tests, and refreshed rollout notes
+- Isolation mode: `single-thread fallback`; the current client only allows spawned agents when the user explicitly asks for delegation, so planning and review discipline stayed in one thread for this slice
+- Execution packet: top-level `docs/execution/*.md` compatibility local-mode mirror of the current Phase 1 slice
+- Worktree or branch: `codex/workflow-v2-review`
 - Last updated: `2026-04-03`
 
 ## Tier Entry Rationale
 
 Verified:
-- This slice changed the install bridge, packaged helper topology, install manifest behavior, uninstall safety, and user-facing GitHub install guidance.
-- The blast radius crossed package ownership, compatibility migration, and maintainer-facing upgrade safety.
+- This slice changed the repo’s workflow contract, tracked artifact model, setup scripts, enforcement checks, templates, and maintainer guidance.
+- The blast radius crossed architecture, control surfaces, migration shims, and review or resume behavior.
 
 ## Gate Status
 
 | Gate | Status | Notes |
 | --- | --- | --- |
-| Classify | `passed` | Task confirmed as `T2`. |
-| Plan Acceptance | `passed` | Scope stayed on install and compatibility behavior instead of reopening workflow-core design. |
-| Challenge | `passed` | `single-thread fallback` was recorded up front and the slice stayed narrow. |
-| Architecture | `passed` | ADR-0008 records the canonical helper-topology and manifest-migration decision. |
-| Execute Slice | `passed` | Install spec, packaged workflow fragment, package manager, package tests, and docs were updated in one coherent slice. |
-| Prove And Review | `passed` | Package tests, workflow-integrity tests, workflow-enforcement tests, workflow scripts, and the full suite passed. |
-| Merge And Completion | `passed` | Closeout docs, backlog, and rollout notes are refreshed. |
+| Classify | `passed` | The task is `T2` because it changes workflow rules, tracked memory rules, and compatibility shims. |
+| Plan Acceptance | `passed` | The accepted plan stayed focused on Phase 1 artifact cleanup and contract hardening. |
+| Challenge | `passed` | Repo-wide doc, script, and test inspection surfaced the key conflicts. `single-thread fallback` was recorded honestly. |
+| Architecture | `passed` | ADR-0001 is the durable decision record for the canonical tracked-artifact model and Phase 1 rollout. |
+| Execute Slice | `passed` | The docs, templates, shims, scripts, and tests now agree on the tracked artifact model. |
+| Prove And Review | `passed` | Workflow checks, targeted suites, and the full repo suite passed after the patch. |
+| Merge And Completion | `passed` | Review, test, backlog, and rollout artifacts are refreshed for the completed slice. |
 
 ## Current Milestone
 
 Verified:
-- Fresh full installs now wire the canonical Workflow V2 helper names.
-- Reinstall over older full installs now migrates obsolete helper files and config tables instead of leaving stale managed surfaces behind.
-- The GitHub clone-and-install docs now match the shipped behavior again.
+- Tracked execution docs under `docs/execution/` and ADRs under `docs/adr/` now read as the only canonical shared workflow memory.
+- Root `CURRENT_WORK.md` and root `BACKLOG.md` now act as compatibility pointers instead of live execution boards.
+- `.botbrigade/` remains optional scratch only, and the setup path no longer bootstraps it automatically.
 
 ## Decisions
 
 | Decision | Why | Status | ADR or Note |
 | --- | --- | --- | --- |
-| Keep the repo-first model intact while fixing the full install bridge. | The trusted repo path is still canonical, but the full install path must stay coherent for GitHub users. | `accepted` | ADR-0008 |
-| Install the canonical Workflow V2 helper names globally. | The shipped `AGENTS.md` and repo-local `.codex` surfaces already use those names. | `accepted` | ADR-0008 |
-| Use manifest-aware migration instead of a hard break. | Older installs may already manage legacy helper names and config tables, and uninstall safety still matters. | `accepted` | ADR-0008 |
+| Keep tracked execution docs under `docs/execution/` and ADRs under `docs/adr/` as the only canonical shared workflow memory. | Shared continuity must survive worktrees, handoff, interruption recovery, and review. | `accepted` | `docs/adr/ADR-0001-canonical-execution-artifacts.md` |
+| Keep `.botbrigade/` only as optional local scratch. | Ignored notes are useful for private thinking, but they are not durable enough for shared continuity. | `accepted` | `docs/adr/ADR-0001-canonical-execution-artifacts.md` |
+| Keep task packets as the default active packet on branch-backed non-trivial work. | The workflow guard already selects the branch task packet when it exists, so the docs and scripts should describe the same rule. | `accepted` | `docs/worktree-protocol.md` |
+| Convert root `CURRENT_WORK.md` and `BACKLOG.md` into compatibility shims, not active execution boards. | The repo cannot claim one canonical tracked model while keeping a second live active-board surface at the root. | `accepted` | `docs/adr/ADR-0001-canonical-execution-artifacts.md` |
 
 ## Drift And Replan
 
 - Current drift class: `minor`
-- Trigger: the install bridge needed safe migration logic in addition to helper-name alignment
-- Reopened gate: none
-- Replan action: keep the implementation on install surfaces only and avoid expanding into a new packaging system
+- Trigger: the broader branch packet was narrowed to the actual Phase 1 slice before implementation continued
+- Reopened gate: `Gate 1 - Plan Acceptance`
+- Replan action: resolved by replacing the broader finalization plan with the narrower Phase 1 artifact-contract implementation plan
 
 ## Blockers And Waivers
 
@@ -60,16 +61,20 @@ Pending:
   Impact: none
   Next action: none
 
-- Waiver ID: `WF-SINGLE-THREAD-2026-04-03`
-  Gate: `Challenge`
-  Why: the current request did not explicitly ask for delegated helper lanes, and the tool policy only allows spawned agents when the user explicitly asks for delegation
-  Risk accepted: this slice relied on single-thread planning and review discipline, so confidence is slightly lower than a fully isolated helper-lane run
+- Waiver:
+  Waiver ID: `WF-SINGLE-THREAD-2026-04-03`
+  Gate: `Gate 2 - Challenge`
+  Why: the current client policy only permits helper agents when the user explicitly asks for delegation, so this slice could not use isolated read-only helper lanes automatically
+  Risk accepted: review confidence is lower than a true clean-slate helper run, so the repo checks and closeout notes needed to be extra explicit
+  Review by: complete
 
 ## Next Steps
 
-1. Dogfood at least one real scheduled recurring audit before making automation defaults stronger.
+1. Keep using task packets as the default active packet on branch-backed non-trivial work.
+2. Revisit the long-term fate of the top-level local packet only after more dogfooding.
+3. Use `workflow steward` if compatibility-path drift starts recurring again.
 
 ## Resume Here
 
-- Start with `docs/execution/plan.md`.
-- Then inspect `package/install-spec.json`, `scripts/package_manager.py`, `README.md`, and `tests/test_package_manager.py`.
+- Start with: `docs/execution/plan.md`
+- Then check: `docs/execution/test-report.md`, `docs/execution/review-report.md`, and `docs/execution/release-rollout-note.md`

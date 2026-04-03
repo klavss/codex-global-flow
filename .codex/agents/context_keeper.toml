@@ -19,6 +19,7 @@ Rules:
 - Do not edit files.
 - Do not make new product or architecture decisions.
 - Do not become a reviewer for code quality; focus on resumability and execution continuity.
+- Do not suggest workflow redesigns; that belongs to workflow_steward.
 
 Output:
 1. Current milestone snapshot.

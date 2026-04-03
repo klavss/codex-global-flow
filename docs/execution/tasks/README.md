@@ -1,17 +1,10 @@
 # Task Packets
 
-Use this folder for worktree-backed, handoff-heavy, or parallel `T1` and `T2` work.
+Use this folder for the active packet on branch-backed, worktree-backed, handoff-heavy, automation-backed, or parallel `T1` and `T2` work.
 
-## When To Use A Task Packet
+This is the default active packet on `codex/<task-id>` branches, and it is the packet the workflow guard treats as canonical there.
 
-Prefer a task packet here when:
-
-- the task runs in a worktree
-- the task may hand off between sessions or owners
-- the task may run in parallel with another non-trivial task
-- a background automation can write files
-
-For one active non-trivial local slice, the top-level `docs/execution/*.md` packet is still acceptable.
+The top-level `docs/execution/*.md` packet is the compatibility local mode for one narrow non-trivial slice when no task packet is active.
 
 ## Naming
 
@@ -29,36 +22,46 @@ Use the same lower-case kebab-case task ID across:
 
 ## Packet Contents
 
-Each packet should contain:
+Each packet is bootstrapped with:
 
 - `working-memory.md`
 - `plan.md`
-- `research-note.md` when a research trigger fires
+- `research-note.md`
 - `review-report.md`
 - `test-report.md`
 - `backlog.md`
 - `release-rollout-note.md`
 
+`research-note.md` is copied up front so the packet is structurally complete. It only needs real content when a research trigger fires and the findings change the task.
+
 ## Fast Start
 
-Create a packet with:
+If you already know the task ID, the shortest bootstrap path is:
+
+```bash
+./scripts/workflow/setup-worktree.sh --task-id <task-id> --tier T1 --mode worktree --validate
+```
+
+You can also create a packet directly with:
 
 ```bash
 ./scripts/workflow/init-task-packet.sh --task-id <task-id> --tier T1 --mode worktree
 ```
 
-Then refresh:
+Fresh Codex worktree threads start in detached HEAD by default.
+
+If the task will stay on the worktree, use **Create branch here** and move onto `codex/<task-id>` before broad implementation starts.
+
+Before broad implementation starts, refresh:
 
 - `working-memory.md`
 - `plan.md`
-
-The bootstrap command may pre-seed `research-note.md` for convenience.
-That file only needs real content when a research trigger fires and the findings change the task.
-
-before broad implementation starts.
+- `research-note.md` only when a research trigger changes the plan or ADR path
+- the ADR under `docs/adr/` when the task is `T2` or otherwise triggers ADR rules
 
 Then run:
 
 ```bash
+./scripts/workflow/validate-worktree.sh --task-id <task-id>
 ./scripts/workflow/preflight.sh --task-id <task-id>
 ```

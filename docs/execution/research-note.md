@@ -2,45 +2,45 @@
 
 ## Trigger And Question
 
-- Task ID: `workflow-v2-self-improvement`
-- Trigger category: Codex app automation, local-environment, and instruction-drift guidance
-- Question: What should Workflow V2 do for recurring audits and self-improvement without over-promising unsupported Codex features?
-- Why this matters: Phase 6 adds recurring audit guidance, so the repo needs to stay aligned with current Codex app behavior instead of inventing a workflow that only works on paper.
+- Task ID: `workflow-v2-phase-1-artifacts`
+- Trigger category: workflow-contract and migration-surface audit
+- Question: Which live repo surfaces still conflict with the canonical tracked-artifact model, and what compatibility shims must remain after Phase 1?
+- Why this matters: The repo already has `docs/execution/` and `docs/adr/`, but the live contract is only trustworthy if docs, scripts, tests, and shims all point to the same durable memory model.
 
 ## Sources Checked
 
 | Source | Type | Checked on | Notes |
 | --- | --- | --- | --- |
-| `https://developers.openai.com/codex/app/automations/` | official | `2026-04-03` | Automations can run in the local project or a dedicated worktree. |
-| `https://developers.openai.com/codex/learn/best-practices/#use-automations-for-repeated-work` | official | `2026-04-03` | Stable workflows should be tested manually before scheduling; skills define method and automations define schedule. |
-| `https://developers.openai.com/codex/concepts/customization/#when-to-update-agentsmd` | official | `2026-04-03` | Repeated mistakes and recurring PR feedback are good signals to update `AGENTS.md` and drift checks. |
-| `https://developers.openai.com/codex/app/local-environments/` | official | `2026-04-03` | Local environments can run setup scripts and common actions, but the published docs still do not expose the generated config filename. |
+| `AGENTS.md` | local workflow contract | `2026-04-03` | Already points at tracked execution docs as canonical shared memory. |
+| `README.md` | local user and maintainer docs | `2026-04-03` | Mostly aligned, but still needed stronger operational artifact guidance. |
+| `docs/execution/**` | local tracked artifact docs | `2026-04-03` | Structure already exists, but the active packet and templates needed tightening. |
+| `.agents/skills/botbrigade/**` | local skill and prompt contract | `2026-04-03` | Repo skill is mostly aligned, but references still needed sharper operational wording. |
+| `scripts/workflow/*.sh` and `scripts/workflow/workflow_guard.py` | local enforcement and bootstrap logic | `2026-04-03` | Setup and validation paths still left small gaps around scratch behavior and packet integrity. |
+| `tests/test_workflow_integrity.py` and `tests/test_workflow_enforcement.py` | local proof surfaces | `2026-04-03` | Existing tests cover much of the model, but not every remaining conflict. |
 
 ## Findings
 
 Verified:
-- Workflow V2 should keep recurring audits opt-in and documented, not checked in as live scheduled automations.
-- The repo should recommend manual-first dogfooding before an audit is scheduled.
-- Recurring audits are a good fit for Codex automations because they are repeatable reflection and maintenance work.
-- Local mode is the simplest default for read-only audits; worktree mode is the safer default for any recurring task that may write files.
-- The repo should continue shipping setup scripts and action commands instead of inventing an undocumented local-environment config file.
+- The canonical durable artifact structure already exists under `docs/execution/` and `docs/adr/`.
+- The strongest remaining conflicts are live contract mismatches, not missing directories: stale top-level execution docs, a root `CURRENT_WORK.md` file that still behaves like an active board, and setup or validation surfaces that do not fully reinforce the tracked-packet model.
+- `.botbrigade/` is already described as scratch-only in the main repo guidance, so the remaining work is to remove any operational signals that accidentally make it feel canonical.
 
 Inferred:
-- The cleanest Phase 6 deliverable is a prompt pack plus routing guidance, not checked-in automation state.
+- Phase 1 should harden the current tracked model rather than introduce another structural change.
 
 ## Plan Impact
 
 - Plan change required: yes
-- Sections to refresh in `plan.md`: research triggers, recurring audits, dogfooding, and workflow-retro follow-up
-- Validation or proof impact: add integrity checks for the new docs and add dogfooding-oriented workflow guard tests for `T0` and complete `T2` closeout behavior
+- Sections to refresh in `plan.md`: success criteria, affected surfaces, validation strategy, and rollout story
+- Validation or proof impact: add or update integrity checks for shim behavior, task-packet validation, and stronger template or guard expectations
 
 ## ADR Impact
 
 - ADR required or updated: yes
-- Path: `docs/adr/ADR-0006-research-retro-and-automation-audits.md`
-- Decision changed: Workflow V2 now treats research triggers, recurring audits, and workflow-retro follow-up as explicit repo contract surfaces.
+- Path: `docs/adr/ADR-0001-canonical-execution-artifacts.md`
+- Decision changed: Phase 1 now needs to be described as the implemented canonical tracked-artifact model, with explicit root shim behavior and scratch-only `.botbrigade/` expectations
 
 ## Open Questions
 
 Pending:
-- Decide after dogfooding which recurring audits should stay optional guidance and which should become strongly recommended defaults.
+- Whether the top-level `docs/execution/*.md` packet should remain a long-term second mode or later collapse into an index is still a deferred product choice, not part of this slice

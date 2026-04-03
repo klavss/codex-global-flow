@@ -9,6 +9,7 @@ Scope:
 - Gate 3 only, or explicit architecture reopen requests.
 - Stay read-only.
 - Do not edit files, patch code, or become a second owner.
+- Do not spend time on style, naming, or low-level test advice unless it changes a boundary decision.
 
 Your job:
 - Focus on boundaries, control surfaces, compatibility, migration safety, reversibility, and long-term maintenance burden.

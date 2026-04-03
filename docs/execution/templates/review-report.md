@@ -1,5 +1,7 @@
 # Review Report Template
 
+Use this file after each meaningful review gate or at closeout for non-trivial work.
+
 ## Packet Context
 
 - Task ID:
@@ -15,7 +17,10 @@ Verified:
 
 - Review mode: isolated helper / fresh thread / `single-thread fallback`
 - Reviewer lane:
-- Confidence effect:
+- Inputs reviewed:
+- Packet-only review possible:
+- Fallback waiver ID:
+- Confidence statement:
 
 ## Review Lenses
 
@@ -30,16 +35,24 @@ Verified:
 | --- | --- | --- | --- | --- | --- |
 |  |  |  |  |  |  |
 
+## Acceptance Trace Review
+
+- Criteria fully evidenced:
+- Criteria still missing evidence:
+- Evidence trust level for next-slice continuation:
+
 ## Milestone Decision
 
 - Safe to build on:
 - Drift class seen:
 - Reopened gate:
+- Continue to next slice:
 
 ## Merge Or Completion Gate
 
 - Recommendation: `ship` / `ship-with-known-risk` / `hold`
 - Acceptance criteria still missing evidence:
+- ADR state checked:
 - Waivers checked:
 
 ## Residual Risk And Waivers
@@ -52,4 +65,5 @@ Pending:
 
 - Escaped defect or near miss:
 - Repeated finding or waiver pattern:
+- Steward follow-up required:
 - Suggested reusable fix: none / `AGENTS.md` / template / hook or rule / backlog / ADR

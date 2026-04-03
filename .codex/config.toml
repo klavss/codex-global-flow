@@ -1,9 +1,14 @@
+#:schema https://developers.openai.com/codex/config-schema.json
+
 # Repo-scoped Codex configuration for Workflow V2.
-# This loads only when the repository is trusted.
+# This is the canonical trusted-clone app surface for this repository.
+# AGENTS.md owns repo policy, `.codex/agents/*.toml` own helper-role rules,
+# and `docs/codex-app-workflow.md` owns the detailed stage mapping and migration notes.
 # Relative paths resolve from this `.codex/` directory.
 
 review_model = "gpt-5.4"
 plan_mode_reasoning_effort = "high"
+project_doc_max_bytes = 65536
 
 [agents]
 max_depth = 1

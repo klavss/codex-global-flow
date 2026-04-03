@@ -1,5 +1,11 @@
 # Working Memory Template
 
+Use this file as the live shared task snapshot.
+
+Refresh it whenever the gate, milestone, decision, drift, blocker, waiver, or next steps change.
+
+For branch-backed, worktree-backed, handoff-heavy, automation-backed, or parallel non-trivial work, keep the active copy in `docs/execution/tasks/<task-id>/`.
+
 ## Task Snapshot
 
 - Task ID:
@@ -35,6 +41,12 @@ Verified:
 Verified:
 - Record what is actually true right now.
 
+## Milestone Continuation
+
+- Continue building on this milestone:
+- Why:
+- Required reopen before continuing:
+
 ## Decisions
 
 | Decision | Why | Status | ADR or Note |
@@ -44,6 +56,7 @@ Verified:
 ## Drift And Replan
 
 - Current drift class: `none` / `minor` / `major`
+- Why this drift class fits:
 - Trigger:
 - Reopened gate:
 - Replan action:

@@ -29,6 +29,28 @@ Executed on `2026-04-03` through the workflow guard and integrity suite.
 - `T2` still blocks when ADR, review, test, or release hygiene is missing.
 - A complete `T2` packet can pass the final ship gate cleanly.
 
+## Manual Audit Result
+
+Executed on `2026-04-04` by running the `Weekly workflow health audit` recipe manually as a read-only repo review.
+
+Findings fixed in this slice:
+
+- `docs/automation-recipes.md` now includes a manual setup checklist, suggested automation names, and expected findings-only output.
+- `docs/workflow-research-and-retro.md` and the research-note template now say more plainly that the note is optional and should stay short.
+- Ship-ready `review-report.md` artifacts now require `Steward follow-up required`, so retro capture cannot stay implied.
+- This dogfooding document now includes rerun commands, and the integrity suite checks that its named evidence still points at live tests.
+
+## How To Re-Run The Simulation
+
+Use the named tests as the living proof for this document:
+
+```bash
+python3 -m unittest tests.test_workflow_enforcement -v
+python3 -m unittest tests.test_workflow_integrity -v
+```
+
+If a referenced test is renamed or removed, update this document in the same slice so the dogfooding evidence stays honest.
+
 ## Next Real-World Dogfood Steps
 
 1. Run one real `T1` multi-file feature slice in a fresh worktree packet.

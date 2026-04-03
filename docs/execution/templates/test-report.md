@@ -1,5 +1,9 @@
 # Test Report Template
 
+Use this file after each meaningful validation run.
+
+Record one row per command and one row per meaningful behavior scenario.
+
 ## Execution Context
 
 - Task ID:
@@ -11,6 +15,14 @@
 | Command | Purpose | Result |
 | --- | --- | --- |
 | `` |  |  |
+
+## Changed Surface And Test-Level Rationale
+
+- Changed surface:
+- Chosen test level:
+- Why this level is enough:
+- Happy path covered:
+- Edge, failure, or regression covered:
 
 ## Behavior Matrix
 

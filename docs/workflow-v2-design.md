@@ -121,6 +121,15 @@ Examples:
 
 ### 4.4 Task tiering
 
+Use one classification lens everywhere:
+
+- complexity
+- risk
+- ambiguity
+- blast radius
+- reversibility
+- sensitivity
+
 #### T0
 
 Use for:
@@ -158,6 +167,7 @@ Required:
 - challenge helpers
 - explicit drift classification
 - clean-slate review when isolated helpers are available
+- architecture review too when the slice changes boundaries, shared contracts, install behavior, migrations, rollback assumptions, or other control surfaces
 
 #### T2
 
@@ -174,7 +184,7 @@ Required:
 
 - everything from `T1`
 - architecture review lane
-- ADR before broad build work
+- ADR before broad build work for workflow-contract, dependency, control-surface, migration, helper-topology, or other durable architecture decisions
 - rollback, reversibility, and observability notes
 - stronger test evidence
 - tracked rollout or migration notes
@@ -182,7 +192,15 @@ Required:
 
 ### 4.5 Gate model
 
-Workflow V2 uses seven practical gates.
+Workflow V2 uses seven practical gates. Gate 3 is conditional, but it is still a real gate with a real reopen rule.
+
+Use this simple control summary:
+
+| Stage | What must be true before you continue |
+| --- | --- |
+| Before broad implementation starts | Gates 0, 1, 2, and Gate 3 when triggered have passed or have an explicit tracked waiver. |
+| Before another meaningful slice continues | The latest Gates 4 and 5 have passed with recorded drift class, proof, review, and reopen status. |
+| Before merge or completion | Gate 6 has passed with acceptance-to-evidence traceability, ADR state, rollback or observability notes for `T2`, and explicit residual-risk wording. |
 
 #### Gate 0: Classify
 
@@ -198,6 +216,9 @@ Output:
 - success criteria
 - acceptance-to-evidence trace
 - proof plan
+- architecture-trigger checklist
+- ADR status and decision owner
+- rollback owner, stop condition, observability signals, and expected failure modes for `T2`
 - doc, ADR, and rollout impact guess
 
 #### Gate 2: Challenge
@@ -221,6 +242,8 @@ Output:
 - boundary decision
 - rollback or migration story
 - compatibility constraints
+- stable invariants
+- rejected options worth remembering
 
 #### Gate 4: Execute Slice
 
@@ -230,7 +253,9 @@ Output:
 
 - working change
 - drift classification: `none`, `minor`, or `major`
+- why the drift class fits
 - reopened gate when needed
+- milestone continuation decision
 
 #### Gate 5: Prove And Review
 
@@ -240,8 +265,10 @@ Output:
 
 - updated test report
 - updated review report
+- acceptance-trace review
 - clean-slate review status
 - milestone decision
+- explicit continue or reopen call
 
 #### Gate 6: Merge And Completion
 
@@ -252,6 +279,7 @@ Output:
 - final acceptance-to-evidence trace
 - docs, ADR, backlog, and rollout-note decision
 - `ship`, `ship-with-known-risk`, or `hold`
+- workflow steward follow-up decision when repeated drift, repeated waivers, or escaped defects appear
 
 ### 4.6 Agent role model
 
@@ -287,6 +315,12 @@ Keep the role model small and consistent.
   - proposes backlog or ADR follow-up
   - does not become a second owner in the live task
 
+Decision authority stays simple:
+
+- `Lead` is the in-flight decider
+- `Architecture Reviewer` is a read-only triggered critic for boundary and control-surface risk
+- `Workflow Steward` is post-task only unless the task itself is workflow maintenance
+
 Not every task needs every helper. The tier and triggers decide that.
 
 ### 4.7 Architecture review lane
@@ -297,20 +331,25 @@ Trigger it when a task changes:
 
 - workflow rules
 - repo operating model
-- install or uninstall behavior
+- install, uninstall, or bootstrap behavior
 - shared config shape
 - helper-agent topology
 - core module boundaries
-- migration or rollback behavior
+- workflow gate or contract behavior
+- new control surface, flag, mode, or operator step
+- migration, rollback, or compatibility assumptions
+- architecture-sensitive or high-blast-radius surfaces
 
 The lane produces a short note, not a big essay:
 
 - what boundary is changing
 - what alternatives were rejected
 - what must stay stable
+- compatibility constraints
 - how rollback works
+- what signals would tell us to stop or revert
 
-For high-risk work, this becomes a tracked ADR.
+For high-risk or durable workflow decisions, this becomes a tracked ADR.
 
 ### 4.8 Research triggers
 
@@ -331,6 +370,13 @@ Trigger research when the work touches:
 
 Use primary sources first. If the repo design depends on a changing external behavior, capture the result in the plan or ADR.
 
+If research changes scope, proof, ADR path, rollout story, or a key assumption:
+
+- stop the current slice
+- refresh the plan
+- refresh or create `research-note.md`
+- reopen architecture review too when the finding changes boundaries, control surfaces, migration rules, or rollback assumptions
+
 ### 4.9 Drift detection and re-plan rules
 
 V2 should treat drift as a normal event, not as a failure.
@@ -343,6 +389,14 @@ Classify drift as:
   - the slice grew locally but stayed inside the same tier and boundary
 - `major`
   - the change touched a new top-level surface, raised the tier, invalidated the proof, changed the boundary, or changed a key external assumption
+
+Use this continuation table:
+
+| Drift class | What it means | Continue only if |
+| --- | --- | --- |
+| `none` | The slice still fits the accepted plan, boundary, and proof. | The packet, proof, and review artifacts are current. |
+| `minor` | The slice grew locally but stayed inside the same tier and boundary. | The packet and plan are updated locally, the drift rationale is recorded, and the slice is rechecked before more work piles on. |
+| `major` | The real task changed enough that the accepted plan or boundary is no longer trustworthy. | Never continue directly. Reopen the right gate first. |
 
 Re-plan when any of these happen:
 
@@ -358,12 +412,13 @@ The re-plan rule is simple:
 - stop
 - update the plan
 - rerun only the needed critique lanes
+- record the reopen reason in the packet
 - reopen architecture review when the drift changes boundaries, install behavior, rollback assumptions, or control surfaces
 - continue only with the new accepted scope
 
 ### 4.10 ADR discipline
 
-Use ADRs only for durable decisions.
+Use ADRs only for durable decisions, but use them strictly once a decision qualifies. ADRs are the canonical record for workflow-contract, dependency, control-surface, migration, helper-topology, and durable architecture choices.
 
 Required ADR cases:
 
@@ -379,8 +434,10 @@ ADR template should stay short:
 
 - Context
 - Decision
+- Decision record discipline
 - Tradeoffs
-- Rollout
+- Rollout and rollback
+- Observability and stop conditions
 - Revisit trigger
 
 ### 4.11 Test-report discipline
@@ -394,8 +451,12 @@ Use:
 
 Each proof summary should answer:
 
+- what surface changed
+- why this test level is enough
 - what was run
 - what passed
+- which happy path was covered
+- which edge, failure, or regression case was covered
 - what was not run
 - what residual risk remains
 - which accepted criterion the evidence proves
@@ -586,6 +647,10 @@ Files:
 
 ### Phase 1: Canonical artifact cleanup
 
+Status:
+
+- implemented
+
 Goal:
 
 - remove competing “official” workflow surfaces
@@ -603,6 +668,7 @@ Files to modify or create:
 Likely deprecations:
 
 - `CURRENT_WORK.md`
+  - now a compatibility pointer, not an active board
 - the packaged `AGENTS.md` duplicate if it still exists at migration time
 
 ### Phase 2: Workflow contract hardening
@@ -611,6 +677,7 @@ Goal:
 
 - replace the split workflow contract with one tier, gate, and role model
 - harden the execution artifacts so the stricter workflow is auditable
+- make pre-build, milestone-continuation, and merge or completion conditions explicit
 
 Files to modify or create:
 
@@ -633,6 +700,7 @@ Checks to add:
 - clean-slate review and fallback wording
 - drift classification and reopen rules
 - acceptance-to-evidence traceability
+- architecture-trigger and steward-handoff discipline
 - packaged helper-topology consistency
 
 ### Phase 3: Repo-scoped Codex integration
@@ -683,6 +751,7 @@ Checks to add:
 - worktree protocol and naming consistency
 - task-packet documentation and template presence
 - bootstrap and validation script presence
+- detached-head branch discipline and handoff-safe ignored-scratch guidance
 - app workflow documentation honesty
 
 ### Phase 5: Enforcement and drift control
@@ -877,6 +946,12 @@ These current Codex/OpenAI docs shaped the V2 direction:
 The important practical takeaways are:
 
 - repo-scoped `.codex` config is a first-class supported model
-- hooks exist but are still experimental
+- helper lanes should be described as explicit Codex subagent use, not automatic background behavior
+- hooks exist but are still experimental, load from repo and home config layers, and multiple matching hooks all run
+- current command-hook matcher support is Bash-only
+- local-environment setup scripts are a real repo-scoped feature and run automatically for new worktrees
+- actions are a real repo-scoped feature, show up in the top bar, and run in the integrated terminal
+- fresh worktree threads start detached HEAD by default, so branch discipline needs to explain when to create `codex/<task-id>`
+- handoff moves work through Git operations, so ignored files do not travel with the thread
 - automations and worktrees are useful, but should not become hard dependencies
 - project trust matters for repo-scoped behavior

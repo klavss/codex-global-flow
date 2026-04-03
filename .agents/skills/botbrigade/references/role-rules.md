@@ -26,10 +26,13 @@ Lead must:
 - maintain tracked execution artifacts for `T1` and `T2`
 - choose whether clean-slate isolation is available or whether the run is in `single-thread fallback`
 - control the gates and reopen them when drift demands it
+- stay the in-flight decider when read-only helpers disagree
 - maintain an ownership board for open findings and waivers
 - record drift as `none`, `minor`, or `major`
+- record why the current drift class fits
 - reopen planning when drift is `major`
 - reopen architecture review when boundaries, migrations, install behavior, or control surfaces change
+- hand work to `workflow steward` only after closeout unless the task itself is workflow maintenance
 - stop only when implementation, proof, review, docs, and merge or completion checks are complete or explicitly waived
 
 Lead must not:
@@ -52,9 +55,11 @@ Planner must:
 - define the success criteria, acceptance-to-evidence trace, constraints, assumptions, and non-goals
 - identify risks such as rollout, rollback, compatibility, migration, and framework fit
 - identify research triggers
+- record architecture-trigger decisions instead of leaving them implicit
 - decide whether an ADR is required
+- record ADR status and decision owner when the task needs one
 - define what needs to be tested and reviewed
-- record rollback and observability expectations for `T2`
+- record rollback owner, rollback action, reversibility limits, stop condition, observability signals, and expected failure modes for `T2`
 - turn the plan into a concrete execution checklist
 
 Planner must not:
@@ -95,6 +100,7 @@ Docs Researcher must:
 - record what was verified, what changed the task, and what still remains inferred
 - keep the research note short and operational
 - route any architecture, migration, rollback, or operator-surface decision changes back to the owner and ADR path
+- say plainly when the finding forces a plan refresh before implementation continues
 
 Docs Researcher must not:
 
@@ -111,8 +117,10 @@ Architecture Reviewer must:
 
 - stay read-only
 - focus on boundaries, invariants, reversibility, compatibility, and migration risk
+- call out which architecture trigger fired
 - say what must stay stable
 - call out when a proposed change silently creates a new control surface or long-term maintenance burden
+- state rejected options that are worth remembering
 - point to the ADR or architecture note that should capture the decision
 
 Architecture Reviewer must not:
@@ -134,6 +142,7 @@ Builder must:
 - run the smallest useful local verification after each slice
 - record drift honestly and hand major drift back instead of hiding it
 - self-review each slice for duplication, hidden coupling, config drift, rollback gaps, and observability gaps before handoff
+- record whether the slice is safe to keep building on or which gate must reopen first
 
 Builder must not:
 
@@ -150,6 +159,7 @@ Purpose:
 Validator must:
 
 - choose the smallest useful test level that still proves the behavior
+- record why that test level is enough for the changed surface
 - cover happy paths and meaningful edge, failure, or regression cases when practical
 - update the acceptance-to-evidence trace
 - report what is still unproven
@@ -172,6 +182,9 @@ Reviewer must:
 - review meaningful milestones during implementation, not only the final state
 - compare the accepted plan, actual diff, and test evidence instead of reviewing code in isolation
 - verify framework or library-sensitive behavior against official docs when needed
+- record the inputs reviewed and whether the review was truly clean-slate
+- check whether every accepted criterion has evidence or an explicit waiver
+- check ADR state when the slice touched architecture or control surfaces
 - report findings with severity and routing
 - record whether the slice is safe to build on
 
@@ -210,6 +223,7 @@ Finaliser must:
 - verify that every accepted criterion has evidence or an explicit waiver
 - verify that required ADRs, rollout notes, and deferred-item moves are complete
 - verify rollback ownership and stop conditions for `T2`
+- verify workflow steward follow-up is decided when repeated drift, waivers, or escaped defects appeared
 - report confidence based on the strength of isolation and evidence, not just gut feel
 
 Finaliser must not:
@@ -227,6 +241,7 @@ Workflow Steward must:
 
 - review escaped defects, repeated findings, repeated waivers, drift patterns, residual-risk themes, and workflow misses after the task
 - turn recurring workflow problems into backlog items, ADR follow-up, or workflow-contract updates
+- treat one escaped defect or two repeated patterns as the default threshold for proposing a reusable fix
 - stay read-only unless the current task is explicitly a workflow-maintenance task
 
 Workflow Steward must not:

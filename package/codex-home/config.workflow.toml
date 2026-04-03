@@ -1,3 +1,8 @@
+# Compatibility bridge fragment for the older full global install path.
+# Canonical authoring lives in `.codex/config.toml`, `.codex/agents/*.toml`,
+# `AGENTS.md`, and the repo docs. Keep this file as the installer-owned mirror
+# of the helper registry that still makes sense globally.
+
 [agents.planner]
 description = "Read-only Gate 1 planning helper for turning the request into a resumable plan with evidence and ADR triggers."
 config_file = "agents/planner.toml"

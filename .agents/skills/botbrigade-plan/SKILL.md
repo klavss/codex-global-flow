@@ -30,5 +30,5 @@ Return:
 - any required architecture note or ADR trigger
 - the preflight blockers if `./scripts/workflow/preflight.sh` would fail right now
 - when the repo uses Workflow V2, capture the accepted brief and plan in the active execution packet:
-  - `docs/execution/*.md` for one active local slice
-  - `docs/execution/tasks/<task-id>/` for worktree-backed or parallel non-trivial work
+  - `docs/execution/tasks/<task-id>/` by default on `codex/<task-id>` branches and for worktree-backed or parallel non-trivial work
+  - top-level `docs/execution/*.md` only for one narrow local slice when no task packet is active

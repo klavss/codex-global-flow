@@ -28,6 +28,12 @@ The remaining gap was operational, not philosophical.
 
 Flat top-level execution docs are fine for one active local task, but they become awkward when multiple worktree-backed tasks may exist over time.
 
+Current Codex app docs now make three practical details explicit:
+
+- fresh worktree threads start detached HEAD by default
+- handoff uses Git operations, so ignored files do not move with the thread
+- local environments and actions are shareable repo features, but the published docs still do not name a stable generated config filename
+
 ## Decision
 
 The repo now standardizes these rules:
@@ -38,6 +44,8 @@ The repo now standardizes these rules:
 4. Keep `.botbrigade/` scratch-only even in worktrees.
 5. Bootstrap new worktrees with repo-owned scripts instead of relying on undocumented local state.
 6. Treat Codex app local-environment setup as recommended wiring around those scripts, not as a second hidden source of truth.
+7. Treat detached-head worktrees as normal at thread start, but move long-lived worktree tasks onto `codex/<task-id>` before broad implementation.
+8. Treat ignored scratch as non-handoff-safe because `.gitignore` files do not move with handoff.
 
 ## Why This Option Won
 
@@ -46,6 +54,7 @@ The repo now standardizes these rules:
 - It keeps one owner in the write lane.
 - It supports local, worktree, and automation-backed operation without inventing separate workflow systems.
 - It avoids guessing undocumented Codex app config filenames while still giving users exact scripts and commands to wire into the app.
+- It matches the real Codex app flow instead of pretending fresh worktrees already begin on a durable task branch.
 
 ## Rejected Alternatives
 
@@ -69,11 +78,13 @@ Positive:
 - handoff packets become durable
 - branch, worktree, and packet naming line up
 - background automation gets a safer operating story
+- detached-head start state is no longer an undocumented surprise
 
 Costs:
 
 - the repo now has two valid execution-packet modes: the top-level packet for one local slice, and task packets for worktree-backed or parallel work
 - users must learn one small naming convention
+- users also need one extra branch-creation step when they keep working on the worktree
 
 ## Rollout And Rollback
 
@@ -93,6 +104,7 @@ Rollback:
 - The top-level `docs/execution/*.md` packet remains valid for one active local non-trivial slice.
 - Worktree-backed and parallel tasks should move to `docs/execution/tasks/<task-id>/`.
 - The global install bridge is unaffected in this phase.
+- Repo docs should keep using script commands plus settings guidance until the official local-environment docs publish a stable generated filename or schema.
 
 ## Follow-Up
 

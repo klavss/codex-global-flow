@@ -53,9 +53,11 @@ def user_prompt_submit(payload: dict) -> int:
     if not findings:
         return 0
 
+    command = workflow_guard.recommended_stage_command(context, "preflight")
     message = (
         "Workflow reminder: non-trivial work should pass the repo preflight first. "
-        "Run `./scripts/workflow/preflight.sh` or refresh the active execution packet before broad implementation."
+        f"Run `{command}` or refresh `{context.file_rel('working-memory.md')}` and "
+        f"`{context.file_rel('plan.md')}` before broad implementation."
     )
     print(
         json.dumps(
@@ -85,6 +87,19 @@ def deny_command(reason: str) -> int:
     return 0
 
 
+def concise_fix_text(fix: str) -> str:
+    return fix.split(" If you must bypass it,")[0].strip()
+
+
+def denial_reason(context: workflow_guard.PacketContext, stage: str, finding: workflow_guard.Finding) -> str:
+    command = workflow_guard.recommended_stage_command(context, stage)
+    fix = concise_fix_text(finding.fix)
+    return (
+        f"Workflow {stage} check failed. Run `{command}`. "
+        f"First blocker: {finding.summary} {fix}"
+    )
+
+
 def pre_tool_use(payload: dict) -> int:
     command = payload.get("tool_input", {}).get("command", "")
     context = build_context(payload)
@@ -96,19 +111,17 @@ def pre_tool_use(payload: dict) -> int:
         workflow_guard.apply_change_checks(context, changed_files, findings, "commit")
         errors = [finding for finding in findings if finding.severity == "error"]
         if errors:
-            summary = "; ".join(f"{finding.rule_id}: {finding.summary}" for finding in errors[:2])
-            return deny_command(f"Workflow commit check failed. Fix: {summary}")
+            return deny_command(denial_reason(context, "commit", errors[0]))
 
     if re.search(r"^\s*(git\s+push\b|gh\s+pr\s+create\b|git\s+merge\b)", command):
         changed_files = workflow_guard.resolve_changed_files(context, [], False, "ship")
         findings: list[workflow_guard.Finding] = []
         workflow_guard.apply_preflight_checks(context, findings)
         workflow_guard.apply_change_checks(context, changed_files, findings, "ship")
-        workflow_guard.apply_ship_checks(context, findings)
+        workflow_guard.apply_ship_checks(context, changed_files, findings)
         errors = [finding for finding in findings if finding.severity == "error"]
         if errors:
-            summary = "; ".join(f"{finding.rule_id}: {finding.summary}" for finding in errors[:2])
-            return deny_command(f"Workflow ship check failed. Fix: {summary}")
+            return deny_command(denial_reason(context, "ship", errors[0]))
 
     return 0
 
@@ -125,13 +138,14 @@ def stop_hook(payload: dict) -> int:
     findings: list[workflow_guard.Finding] = []
     workflow_guard.apply_preflight_checks(context, findings)
     workflow_guard.apply_change_checks(context, changed_files, findings, "ship")
-    workflow_guard.apply_ship_checks(context, findings)
+    workflow_guard.apply_ship_checks(context, changed_files, findings)
     errors = [finding for finding in findings if finding.severity == "error"]
     if not errors:
         return 0
 
-    reason = "Finish the workflow ship checks before stopping: " + "; ".join(
-        f"{finding.rule_id}: {finding.summary}" for finding in errors[:2]
+    reason = (
+        "Finish the workflow ship checks before stopping. "
+        + denial_reason(context, "ship", errors[0])
     )
     print(json.dumps({"decision": "block", "reason": reason}))
     return 0

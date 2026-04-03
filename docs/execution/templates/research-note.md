@@ -4,6 +4,10 @@ Use this note only when a research trigger fires and the findings could change t
 
 If the research only confirms the current plan, summarize that confirmation in `plan.md` instead of creating extra noise here.
 
+Keep this note short.
+Record only the changed facts, the sections to refresh, and any open questions.
+Do not copy the whole plan or ADR into this file.
+
 ## Trigger And Question
 
 - Task ID:

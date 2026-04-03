@@ -90,8 +90,8 @@ Tier choice changes how much process is required, not whether the work deserves 
 
 For `T1` and `T2`, keep the shared source of truth in tracked docs under `docs/execution/`.
 
-- use `docs/execution/*.md` for one active local non-trivial slice
-- use `docs/execution/tasks/<task-id>/` for worktree-backed, handoff-heavy, automation-backed, or parallel non-trivial work
+- use `docs/execution/tasks/<task-id>/` as the default active packet on `codex/<task-id>` branches and for worktree-backed, handoff-heavy, automation-backed, or parallel non-trivial work
+- use `docs/execution/*.md` only for one narrow local non-trivial slice when no active task packet exists
 - `working-memory.md` keeps the current gate, milestone, decisions, drift, blockers, waivers, and next steps
 - `plan.md` holds the accepted execution brief, implementation plan, acceptance criteria, evidence mapping, and validation strategy
 - `test-report.md` captures commands, behavior matrix, acceptance-to-evidence traceability, and gaps
@@ -104,7 +104,9 @@ For `T1` and `T2`, keep the shared source of truth in tracked docs under `docs/e
 - use `./scripts/workflow/preflight.sh` before broad implementation on `T1` and `T2`
 - use `./scripts/workflow/audit-workflow.sh`, `commit-check.sh`, and `ship-check.sh` as the deterministic fallback checks when hooks are unavailable
 
-`.botbrigade/` is scratch only. It is never the shared source of truth.
+`.botbrigade/` is optional scratch only. It is never the shared source of truth.
+
+Root `CURRENT_WORK.md` and root `BACKLOG.md` are compatibility pointers only. They are not active execution boards.
 
 ## Codex App Surfaces
 
@@ -122,7 +124,7 @@ In trusted clones, use these repo-scoped surfaces together:
 When invoked as `$botbrigade` on a non-trivial coding task, run this sequence automatically:
 
 1. `Lead` reads the local repo context and classifies the work as `T0`, `T1`, or `T2`.
-2. `Lead` refreshes tracked execution artifacts when the selected tier requires them, chooses a task ID and packet path when worktree rules apply, and records the proof target before coding.
+2. `Lead` refreshes tracked execution artifacts when the selected tier requires them, chooses the active packet path up front, defaults to `docs/execution/tasks/<task-id>/` for branch-backed or worktree-backed non-trivial work, and records the proof target before coding.
 3. `Lead` runs `./scripts/workflow/preflight.sh` for `T1` and `T2` before broad implementation starts.
 4. `Planner` writes or refreshes the accepted execution brief, plan, acceptance criteria, research triggers, and validation strategy.
 5. If a research trigger fires and the finding could change the task, refresh `research-note.md` and the relevant plan or ADR sections.

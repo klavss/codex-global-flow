@@ -47,6 +47,15 @@ If the research only confirmed the current plan:
 - note the confirmation in the relevant plan section
 - skip the separate note
 
+## Keep Research Notes Short
+
+Treat `research-note.md` as a short change log for the accepted plan, not as a second plan.
+
+- keep one main question per note when practical
+- record only the changed facts, the sections to refresh, and any remaining uncertainty
+- point back to `plan.md` or the ADR instead of copying large sections into the note
+- if nothing changed, skip the note and record the confirmation in `plan.md`
+
 ## How Research Updates The Plan Without Noise
 
 When research matters, update only the sections that actually changed:
@@ -72,7 +81,7 @@ Use the `workflow steward` lane after closeout when the task exposed a reusable 
 Trigger a workflow retro when any of these happen:
 
 - an escaped defect or near miss
-- the same reviewer finding appears across multiple tasks
+- repeated reviewer findings across multiple tasks
 - the same waiver pattern keeps recurring
 - the same drift class or reopen cause keeps recurring
 - docs, templates, hooks, or skills repeatedly disagree
@@ -97,6 +106,7 @@ Closeout should capture retro signals in `review-report.md`:
 
 - escaped defect or near miss
 - repeated finding or waiver pattern
+- whether steward follow-up is required
 - suggested reusable fix
 - whether the fix belongs in backlog, `AGENTS.md`, a template, a hook or rule, or an ADR
 

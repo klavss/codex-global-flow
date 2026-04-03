@@ -4,9 +4,13 @@ Tracked execution artifacts are the canonical shared task memory. Use them for h
 
 ## Canonical Location
 
-- repo root: `docs/execution/`
-- task packets: `docs/execution/tasks/<task-id>/`
+- top-level local compatibility packet: `docs/execution/`
+- default active packet for branch-backed or worktree-backed non-trivial work: `docs/execution/tasks/<task-id>/`
 - ADRs: `docs/adr/`
+
+Use the task packet by default on `codex/<task-id>` branches.
+
+Use the top-level packet only when there is one narrow local non-trivial slice and no active task packet.
 
 ## Canonical Files
 
@@ -15,9 +19,9 @@ Create or refresh these tracked files from `docs/execution/templates/` when the 
 - `working-memory.md`
   - tier, current gate, current milestone, decisions, drift, blockers, waivers, and next steps
 - `plan.md`
-  - accepted execution brief, implementation plan, acceptance criteria, evidence mapping, and validation strategy
+  - accepted execution brief, implementation plan, acceptance criteria, evidence mapping, validation strategy, and resume guide
 - `research-note.md`
-  - short current-source findings when research changes the accepted plan, proof, ADR path, or rollout story
+  - short current-source or repo-audit findings when research changes the accepted plan, proof, ADR path, or rollout story
 - `test-report.md`
   - commands, behavior matrix, evidence trace, and known gaps
 - `review-report.md`
@@ -27,18 +31,15 @@ Create or refresh these tracked files from `docs/execution/templates/` when the 
 - `release-rollout-note.md`
   - workflow, install, migration, rollout, or maintainer-facing change notes when needed
 
-Use the top-level packet for one active local non-trivial slice.
-
-Use `docs/execution/tasks/<task-id>/` for worktree-backed, handoff-heavy, automation-backed, or parallel non-trivial work.
-
 Create an ADR under `docs/adr/` when the task makes an architecture, dependency, control-surface, migration, workflow-contract, or helper-topology decision.
+
+Root `CURRENT_WORK.md` and root `BACKLOG.md` are compatibility pointers only. They are not active execution boards.
 
 ## Scratch Location
 
-- repo root: `.botbrigade/`
-- if there is no repo root, current working directory: `.botbrigade/`
+- optional local scratch: `.botbrigade/`
 
-`.botbrigade/` is scratch only. It can hold local notes, experiments, or temporary breakdowns, but it is not the shared source of truth. If anything in scratch matters to another agent or later resume, copy it into `docs/execution/` immediately.
+`.botbrigade/` is scratch only. It can hold local notes, experiments, or temporary breakdowns, but it is not the shared source of truth. If anything in scratch matters to another agent or later resume, copy it into the active tracked packet immediately.
 
 ## Writing Style
 
@@ -50,9 +51,8 @@ Create an ADR under `docs/adr/` when the task makes an architecture, dependency,
 ## Minimum Upkeep
 
 - Create or refresh `working-memory.md` and `plan.md` for `T1` and `T2`.
-- For worktree-backed or parallel non-trivial work, do that upkeep in `docs/execution/tasks/<task-id>/`.
-- Update `working-memory.md` whenever the milestone, decision, drift, blocker, or next-step picture changes.
-- Update `plan.md` whenever the accepted plan, scope, validation strategy, or affected surfaces change.
+- Update `working-memory.md` whenever the milestone, decision, drift, blocker, waiver, or next-step picture changes.
+- Update `plan.md` whenever the accepted plan, scope, validation strategy, ADR path, rollback story, or affected surfaces change.
 - Update `research-note.md` when a research trigger fires and the findings materially change the task.
 - Update `test-report.md` after each meaningful validation run.
 - Update `review-report.md` after each meaningful review gate or when review findings materially change.

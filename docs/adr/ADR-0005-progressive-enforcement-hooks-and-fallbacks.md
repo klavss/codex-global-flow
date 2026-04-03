@@ -17,7 +17,7 @@ Without that layer:
 - ADR and proof discipline depended too much on memory
 - hook support uncertainty made it risky to rely on one Codex-only mechanism
 
-The current official Codex docs describe hooks as experimental, note that Windows support is currently disabled, and describe Bash-only command matching for tool-use hooks today.
+The current official Codex docs describe hooks as experimental, note that Windows support is currently disabled, describe Bash-only command matching for tool-use hooks today, and say that both home and repo hook files can run when they match.
 
 ## Decision
 
@@ -38,6 +38,14 @@ The repo will ship these public entry points:
 
 The hook path will help when the environment supports it, but the fallback scripts remain the authoritative contract.
 
+The fallback layer also carries the stricter Workflow V2 contract:
+
+- `T1` and `T2` plans must be structurally ready before broad implementation starts
+- stale packets become blocking at the higher-risk commit and ship gates
+- merge or completion gates must have explicit review and test evidence, not implied confidence
+- `T1` can warn on missing release hygiene for maintainer-facing workflow changes while `T2` blocks on the same class of gap
+- hook denials should route the owner back to the exact fallback command and first blocking artifact, not just say "no"
+
 ## Consequences
 
 ### Positive
@@ -51,6 +59,7 @@ The hook path will help when the environment supports it, but the fallback scrip
 
 - there is now another workflow surface to maintain
 - hook behavior will still vary across Codex builds and operating systems
+- matching home hooks may add extra output or extra actions in some environments
 - some transitional slices may need explicit `--task-id` until task-packet use is fully normalized
 
 ## Alternatives Considered

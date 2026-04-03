@@ -109,6 +109,9 @@ echo "Mode: $mode"
 echo "Suggested branch: $(workflow_branch_name "$task_id")"
 echo "Suggested worktree path: $(workflow_worktree_hint "$task_id")"
 echo
+echo "The task packet is the canonical shared memory for this task."
+echo "Local .botbrigade scratch is optional and non-canonical."
+echo
 echo "Before broad implementation starts, refresh:"
 echo "- docs/execution/tasks/$task_id/working-memory.md"
 echo "- docs/execution/tasks/$task_id/plan.md"
