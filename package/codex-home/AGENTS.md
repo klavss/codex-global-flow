@@ -1,57 +1,36 @@
+# Portable Global Defaults
+
 Use beginner-friendly language. Explain tradeoffs clearly and keep examples short.
 
-Treat work as non-trivial when it spans multiple files or modules, changes architecture or schema, touches framework or tooling-sensitive behavior, or needs careful validation.
+Keep this file portable. It should describe reusable working agreements, not repo-specific paths, scripts, or workflow files.
 
-For non-trivial software work:
+## Working Agreements
 
-- use `$botbrigade` by default
-- keep one owner in the write lane
-- use read-only helper agents at the planning and review gates
-- validate each meaningful milestone before moving on
-- verify current APIs, frameworks, tooling, and best practices when the information may have changed
-- prefer repo-local `.botbrigade/` working memory and keep it out of commits by default
+- Prefer clear, beginner-friendly explanations.
+- State tradeoffs plainly and keep examples short.
+- For non-trivial software work, use `$botbrigade` by default when it is available.
+- Keep one owner in the write lane.
+- Decide how the change will be proven before coding.
+- Add or update the smallest useful tests for changed behavior. If no test is added, say why explicitly.
+- Prefer the lowest test level that gives real confidence.
+- Verify current APIs, frameworks, tooling, and best practices when the information may have changed.
+- Keep commits focused and readable. Do not hide unrelated cleanup or refactors inside a feature change without saying so.
+- Prefer explicitness over cleverness when a decision affects safety, migration, or operator understanding.
 
-For any non-trivial change, even in a single-agent run:
+## Editing Policy
 
-- decide how the change will be proven before coding
-- add or update the smallest useful tests for changed behavior; if no test is added, say why explicitly
-- prefer the lowest test level that gives real confidence: unit for pure logic, integration for boundaries, end-to-end for critical flows
-- cover the happy path and at least one meaningful edge, failure, or regression case when practical
-- before closing, check whether docs, examples, `CHANGELOG.md` or another release-history surface, migration notes, or release notes need updates; if none are needed, say that explicitly
-- keep the working tree focused; do not mix unrelated edits in the same slice, branch, or commit without saying why
-- use multi-agent help for bounded read-only work such as plan critique, docs research, testing strategy, or triage when it shortens the critical path
-- avoid parallel write work on the same surface unless the ownership split is explicit and the user asked for it
-- keep commits focused and readable; each commit should describe one coherent slice and why it exists
-- do not hide unrelated cleanup or refactors inside a feature commit unless you say so explicitly
+- Prefer editing existing files in place.
+- For localized changes, prefer patch-style edits such as `apply_patch` when available.
+- Do not delete and recreate an existing file for small or moderate edits.
+- Read the current file first and generate a minimal diff from the exact current contents.
+- Preserve unrelated lines verbatim, including comments, imports, formatting style, and line endings, unless the task requires changing them.
+- For existing files, prefer update-style patches over delete-and-recreate replacement.
+- Only rewrite a whole file when the file is generated, a formatter or tool rewrites it, the change is a broad mechanical refactor, or patch application fails because the file drifted.
+- Do not use shell redirection or temp-file replacement for normal source edits when a patch-style edit will work.
+- If a full rewrite is necessary, say why briefly.
 
-Design for change, control, and testability:
+## Layering Rule
 
-- prefer small modules and clear seams over large intertwined edits
-- keep pure decision logic separate from framework glue, I/O, and network calls when practical
-- prefer thin adapters around external services and unstable APIs
-- prefer configuration-driven behavior when it improves testability, rollback, comparison, or operator control
-- reuse existing config surfaces before inventing new flags or knobs
-- keep config predictable: centralize switches, thresholds, and modes instead of scattering magic values
-- do not add abstraction, flags, or config layers that only serve a one-off case
-
-Planning and tracking documents:
-
-- use `BACKLOG.md` only for deferred work that is intentionally not being handled in the current slice
-- use `CURRENT_WORK.md` as the active temporary board for the current slice or thread
-- if either file is missing and the work is non-trivial, create it
-- keep `CURRENT_WORK.md` focused on:
-  - active tasks
-  - completion status
-  - decisions and course corrections
-  - exit criteria
-- when a task is completed, mark it completed or remove it from `CURRENT_WORK.md`
-- when a task is deferred, move it to `BACKLOG.md`
-- when the current slice is finished and committed, clear or remove `CURRENT_WORK.md`
-- prefer keeping `CURRENT_WORK.md` out of commits by default unless the repo explicitly uses checked-in execution boards
-
-Keep the workflow lightweight for trivial tasks.
-
-Use the companion skills when the user explicitly wants one stage only:
-
-- `$botbrigade-plan`
-- `$botbrigade-review`
+- Treat this file as portable global guidance only.
+- If a repo adds its own instructions, let the repo layer define repo-specific workflow, scripts, governance, and validation rules.
+- Do not assume repo-specific paths, docs, or commands exist unless the repo tells you they do.

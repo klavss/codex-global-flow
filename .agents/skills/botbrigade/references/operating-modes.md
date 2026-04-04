@@ -1,68 +1,83 @@
-# BotBrigade Modes
+# BotBrigade Task Tiers
 
-Modes help `Lead` scale the same protocol to different task surfaces. Modes do not lower rigor, skip roles, or bypass gates.
+Task tiers help `Lead` scale the same protocol to different task surfaces. Tiers do not lower rigor. They decide how much planning, helper review, rollback thinking, and documentation the task needs.
 
-Use modes to decide:
+Classify with the same lenses every time:
 
-- how much detail the artifacts need
-- how many implementation slices are appropriate
-- how strict the isolation requirement should be
-- how much rollback, observability, and release planning is needed
+- complexity
+- risk
+- ambiguity
+- blast radius
+- reversibility
+- sensitivity
 
-## Quick
+## T0
 
-Use when the task is real but the changed surface is genuinely small.
+Use when the work is:
 
-Keep:
-
-- all gates
-- all core roles
-- real test evidence
-- review before close
-- final review before close
-
-Scale by:
-
-- using fewer slices
-- keeping artifacts compact
-- allowing the visible task list to be shorter
-
-Isolation:
-
-- isolated `Plan Reviewer` and `Finaliser` are still preferred
-- single-thread fallback is acceptable only if the surface is very small and `Lead` says so explicitly
-
-## Standard
-
-Use for most BotBrigade work.
+- small
+- reversible
+- low ambiguity
+- low blast radius
+- not changing shared workflow, install, migration, schema, or architecture surfaces
 
 Keep:
 
-- all gates
-- all roles
-- isolated `Plan Reviewer` preferred
-- isolated `Finaliser` preferred
-- isolated `Reviewer` preferred for major slices
+- one owner
+- a short plan note or explicit intent
+- one proof step
+- closeout doc check
 
-Scale by:
+By default:
 
-- using artifact detail proportional to the repo surface
-- breaking the work into enough slices that review remains meaningful
+- tracked execution docs are optional
+- helper agents are optional
+- same-thread review can be enough unless risk grows
 
-## High-Risk
+## T1
 
-Use for migrations, risky refactors, auth or payments, infra changes, cross-cutting architecture work, or anything expensive to get wrong.
+Use for the default non-trivial slice:
 
-Add:
+- multi-file work
+- behavior changes
+- non-trivial refactors
+- local tooling changes
+- moderate ambiguity or moderate rollback cost
 
-- rollback thinking
-- explicit non-goals
-- stronger negative coverage expectations
-- tighter docs, changelog, and migration requirements
-- stronger observability and rollout thinking
-- more explicit residual-risk reporting
+Require:
 
-Isolation:
+- tracked `working-memory.md`, `plan.md`, and `test-report.md`
+- accepted plan before coding
+- challenge helpers
+- clean-slate review when isolated helpers are available
+- explicit drift handling
+- architecture review too when the slice changes boundaries, shared contracts, install behavior, migrations, rollback assumptions, or other control surfaces
 
-- require isolated `Plan Reviewer`, isolated `Reviewer`, and isolated `Finaliser` whenever the product surface allows it
-- if the client cannot provide that, `Lead` must say confidence is reduced
+## T2
+
+Use when the work changes:
+
+- workflow rules
+- install or uninstall behavior
+- shared config shape
+- helper-agent topology
+- architecture or module boundaries
+- migrations or rollback-sensitive behavior
+- security-sensitive or high-blast-radius surfaces
+
+Require:
+
+- everything from `T1`
+- architecture review
+- ADR for workflow-contract, dependency, control-surface, migration, helper-topology, or other durable architecture decisions
+- rollback, reversibility, and observability notes before broad implementation
+- stricter review and merge or completion evidence
+- release or rollout notes unless waived explicitly
+
+## Legacy Mapping
+
+These older names still map to the new tiers:
+
+- `Quick` -> `T0`
+- `Standard` -> `T1`
+- `High-Risk` -> `T2`

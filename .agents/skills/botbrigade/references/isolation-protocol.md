@@ -4,7 +4,7 @@ Use this file when the goal is genuine fresh-angle review rather than same-threa
 
 ## Core Principle
 
-A review is meaningfully fresh only if the reviewer does not inherit the entire working conversation and intermediate reasoning trail.
+A review is meaningfully fresh only if the reviewer does not inherit the full working conversation and intermediate reasoning trail.
 
 Changing labels inside one thread is useful for discipline, but it is not the same thing as isolated review.
 
@@ -31,34 +31,33 @@ In single-thread fallback:
 - keep the same gates
 - keep the same role boundaries
 - do not pretend the review independence is equal to isolated review
-- mention the reduced confidence when it matters
+- record the waiver and reduced confidence when it matters
 
-## Preferred Execution Model
+## Isolation By Tier
 
-For non-trivial work:
+### T0
 
-- `Lead` stays in the main orchestration thread
-- `Planner` may stay in the main thread after local reading
-- `Plan Reviewer` should run in isolation
-- `Builder` may work in the main implementation thread
-- `Validator` may work in the main thread or a side helper
-- `Reviewer` should run in isolation for meaningful slices when practical
-- `Documenter` may work in the main thread or a side helper
-- `Finaliser` should run in isolation
+Prefer isolation when it is cheap, but same-thread review is acceptable if the surface is truly small and low-risk.
 
-## Isolation By Mode
+### T1
 
-### Quick
+Clean-slate review is required when isolated helpers are available.
 
-Prefer isolated `Plan Reviewer` and `Finaliser`. Use single-thread fallback only when the surface is small enough that the cost of isolation would exceed the value.
+At minimum:
 
-### Standard
+- challenge helpers should be isolated
+- final review should be isolated
+- milestone review should be isolated when the slice meaningfully changes behavior or tooling
 
-Prefer isolated `Plan Reviewer` and `Finaliser`. Use isolated `Reviewer` for major slices or when the changed area is framework-sensitive.
+### T2
 
-### High-Risk
+Require isolated challenge, architecture, review, and final closeout whenever tooling allows it.
 
-Require isolated `Plan Reviewer`, isolated `Reviewer`, and isolated `Finaliser` whenever tooling allows it. If not possible, say so clearly and downgrade confidence.
+If that is not possible:
+
+- say so clearly
+- record the waiver
+- downgrade confidence
 
 ## Artifact Rule
 
@@ -68,9 +67,8 @@ Give isolated reviewers the smallest packet that still lets them do the job:
 
 - goal
 - constraints
-- relevant repo findings summary
 - accepted artifact for their stage
+- task packet path when the task uses `docs/execution/tasks/<task-id>/`
+- relevant repo findings
 - references to project docs
 - references to current official external docs when needed
-
-This keeps reviews fresh and prevents contamination by chat sludge.

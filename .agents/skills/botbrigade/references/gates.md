@@ -2,162 +2,150 @@
 
 Use this file as the source of truth for phase control. A phase is not done because it happened. A phase is done only when its gate passes.
 
-General rule:
+General rules:
 
 - do not advance to the next gate until the current gate passes
-- if a gate is waived, `Lead` must record the waiver and reason
-- if a gate fails, route the work back to the correct role instead of muddling forward
+- if a gate is waived, `Lead` must record `Waiver ID`, gate, why it happened, and the risk it creates
+- if a gate fails, route the work back to the right role instead of muddling forward
+- `major` drift reopens planning; boundary or control-surface drift also reopens architecture review
 
-## Gate 0: Ready
+Control summary:
+
+- before broad implementation starts, Gates 0, 1, 2, and Gate 3 when triggered must pass
+- before another meaningful slice continues, the latest Gates 4 and 5 must pass
+- before merge, ship, or completion, Gate 6 must pass
+
+## Gate 0: Classify
 
 Objective:
 
-- prove the task is grounded in a working-enough repo state
+- choose the right workflow tier before implementation starts
 
 Required artifact:
 
-- known repo state
-- bootstrap or install command
-- baseline validation command
-- one happy path or health path
-- missing credentials, sandboxes, or services
-- likely changed surface
+- `docs/execution/working-memory.md` or `docs/execution/tasks/<task-id>/working-memory.md` for `T1` and `T2`
+- selected tier: `T0`, `T1`, or `T2`
+- tier entry rationale based on complexity, ambiguity, blast radius, reversibility, and sensitivity
+- owner
+- isolation plan
+- task ID plus worktree or branch expectation for `T2` when relevant
 
 Pass only if:
 
-- the repo state is explicit enough to work responsibly
-- there is a credible way to run or describe the local setup
-- missing environment pieces are named instead of hidden
-- the likely changed surface is specific enough to inspect
+- the selected tier matches the real risk
+- the owner and write lane are explicit
+- the repo surface is concrete enough to start planning
+- the lower tier was rejected for a real reason when choosing `T1` or `T2`
 
 Failure action:
 
-- fix the environment first
-- or record a narrow blocker and stop pretending the task is ready
+- inspect more of the repo
+- or move the task to the safer tier before continuing
 
-## Gate 1: Intake
-
-Objective:
-
-- understand and sharpen the task well enough to start responsibly
-
-Required artifact:
-
-- raw request
-- execution brief
-- why refinement was needed when the execution brief materially differs from the raw request
-- success criteria
-- initial constraints
-- chosen mode
-- relevant repo areas to inspect
-
-Pass only if:
-
-- the raw request and execution brief do not conflict
-- the requested outcome is clear enough to plan
-- any major ambiguity or solution bias has been made explicit enough to carry safely
-- the changed surface is identified well enough to inspect
-- the mode choice is recorded
-
-Failure action:
-
-- read more of the repo
-- clarify with the user only if a risky ambiguity remains
-
-## Gate 2: Plan
+## Gate 1: Plan Acceptance
 
 Objective:
 
-- produce an executable plan before coding
+- produce an accepted plan before coding
 
 Required artifact:
 
-- plan from `Planner`
-- concrete visible todo list
-
-Plan must include:
-
-- problem being solved
+- `docs/execution/plan.md` or `docs/execution/tasks/<task-id>/plan.md` for `T1` and `T2`
 - accepted execution brief
+- success criteria
+- acceptance-to-evidence trace
+- architecture-trigger checklist
 - constraints and assumptions
-- acceptance criteria
-- non-goals
-- known risks
-- interface or surface map when relevant
-- implementation steps
-- audit points
-- expected tests
-- docs, changelog, migration, or release-notes impact
+- affected surfaces
+- milestones and review loops
+- validation strategy
+- research triggers
+- ADR requirement decision
+- ADR status and decision owner
+- rollback owner, rollback action, reversibility limits, stop condition, observability signals, and expected failure modes for `T2`
 
 Pass only if:
 
-- the plan is specific enough that `Builder` can implement without guessing architecture
-- the plan is clearly derived from the accepted execution brief rather than smuggling in unreviewed design choices
-- the visible task list reflects actual implementation work rather than role names
-- later roles know which external docs or framework areas may need verification
+- a fresh agent could resume from the working tree and the plan alone
+- the accepted brief and the plan do not conflict
+- the success criteria are concrete enough to be proven
+- the proof path is chosen before coding
+- any required ADR path is identified
+- any triggered architecture gate is identified instead of left implicit
+- `./scripts/workflow/preflight.sh` passes or the recorded waiver is explicit and reviewable
 
 Failure action:
 
 - send back to `Planner`
+- rerun `./scripts/workflow/preflight.sh` after the packet is refreshed
 
-## Gate 3: Plan Review
-
-Objective:
-
-- challenge the framing and the plan before implementation
-
-Required artifact:
-
-- findings from `Plan Reviewer`
-- alternative plan only if justified
-- recommendation: `keep`, `switch`, or `hybrid`
-- framing note: keep the brief, refine the brief, or reframe the task
-- review lenses that materially affected the recommendation
-- source notes when external docs or current best-practice research was needed
-
-Pass only if:
-
-- the execution brief has been attacked from a fresh enough angle
-- the plan has been attacked from a fresh enough angle
-- framework or best-practice-sensitive claims were checked against current primary sources when needed
-- the plan review considered the material review lenses that fit the task rather than only surface-level simplification
-
-Failure action:
-
-- send back to `Plan Reviewer`
-- or reopen intake or the plan with `Lead` and `Planner`
-
-## Gate 4: Decision
+## Gate 2: Challenge
 
 Objective:
 
-- lock the execution path before coding
+- challenge the framing and plan before implementation effort locks in
 
 Required artifact:
 
-- `Lead` decision record: `keep`, `switch`, `hybrid`, or `halt`
-- short rationale
+- challenge findings recorded in `docs/execution/review-report.md`, `docs/execution/tasks/<task-id>/review-report.md`, or linked from one of them
+- `clean_slate_reviewer` output for `T1` and `T2`
+- `qa_reviewer` output for `T1` and `T2`
+- `docs_researcher` output when facts may have changed or the task touches framework or library selection, major architecture, performance, security, migration, testing-strategy uncertainty, UX or DX or operator surfaces, or another evolving domain
+- `research-note.md` when those findings materially change the plan, proof, ADR path, or rollout story
+- `Lead` decision: `keep`, `switch`, `hybrid`, or `halt`
 
 Pass only if:
 
-- there is one accepted plan
-- major open design questions are closed or explicitly deferred
-
-Lead may choose:
-
-- `halt`
-
-If `halt` is chosen:
-
-- do not proceed to implementation
-- record why continuing would harm the project outcome
-- record whether the task should be reframed, restarted from an earlier gate, or stopped entirely
+- hidden complexity, rollback gaps, and proof gaps were challenged from a fresh angle
+- framework, API, tooling, or best-practice-sensitive claims were checked against current sources when needed
+- the accepted minimum validation set is explicit
+- open questions are small enough to carry safely
+- if research changed scope, proof, ADR path, or rollout, Gate 1 was refreshed before implementation continued
 
 Failure action:
 
-- return to `Planner` or `Plan Reviewer`
+- reopen Gate 1
+- or halt until missing research or review happens
 
-## Gate 5: Build Slice
+## Gate 3: Architecture
+
+Objective:
+
+- make boundary and control-surface decisions explicit before broad implementation
+
+Trigger this gate when the task changes:
+
+- workflow rules
+- install, uninstall, or bootstrap behavior
+- shared config shape
+- helper-agent topology
+- workflow gate or contract behavior
+- module or service boundaries
+- migration, rollback, or compatibility assumptions
+- new control surface, flag, mode, or operator step
+- architecture-sensitive or high-blast-radius surfaces
+
+Required artifact:
+
+- architecture note or ADR path in `docs/adr/`
+- `architecture_reviewer` output when isolated helpers are available
+- stable boundaries and invariants
+- rejected options worth remembering
+- compatibility or migration constraints
+- rollback and reversibility story
+- observability or stop-condition concerns when `T2` needs them
+
+Pass only if:
+
+- the boundary decision is explicit
+- the ADR requirement is satisfied or explicitly waived
+- rollback, compatibility, and stop-condition assumptions are recorded before broad implementation starts
+
+Failure action:
+
+- reopen Gate 1 or halt broad implementation
+
+## Gate 4: Execute Slice
 
 Objective:
 
@@ -165,129 +153,99 @@ Objective:
 
 Required artifact:
 
+- current slice reflected in the active `working-memory.md`
 - slice summary
 - changed files or diff summary
-- note of any deviations from the accepted plan
-- self-review note from `Builder` if any local concerns were found
+- drift classification: `none`, `minor`, or `major`
+- why the drift class fits
+- reopened gate, if any
+- self-review note from `Builder` if local concerns were found
+- milestone continuation decision
+
+Drift classes:
+
+- `none`: the slice still fits the accepted plan and proof
+- `minor`: localized change inside the same tier and boundary; update the packet and local checks before continuing
+- `major`: new surface, new boundary, tier increase, invalidated proof, or research that changes the plan
 
 Pass only if:
 
-- the slice is coherent and materially moves the implementation forward
-- any major deviation has been explicitly approved by `Lead`
+- the slice materially moves the accepted scope forward
+- `major` drift has been rerouted instead of hidden
+- the current milestone is still coherent enough to prove
+- `./scripts/workflow/audit-workflow.sh` would not flag a stale packet as the only source of truth for the current slice
+- the packet says whether the next slice may continue or which gate must reopen first
 
 Failure action:
 
 - send back to `Builder`
-- or reopen `Decision` if the plan itself no longer fits reality
+- reopen Gate 1 for `major` drift
+- reopen Gate 3 when the drift changes boundaries, migrations, install behavior, or control surfaces
 
-## Gate 6: Test Evidence
+## Gate 5: Prove And Review
 
 Objective:
 
-- prove the slice, not just hope for it
+- prove the slice and review it before more work piles on top
 
 Required artifact:
 
-- chosen test level and rationale
-- tests written or updated by `Validator`, or explicit "no test change needed" rationale
+- the active `test-report.md`
+- the active `review-report.md`
 - commands run
-- results observed
-- covered behavior matrix
-- meaningful break attempts
-- known gaps, if any
+- behavior matrix
+- acceptance-to-evidence trace update
+- acceptance-trace review
+- review findings with routing
+- clean-slate review status
+- `single-thread fallback` note and waiver when isolation was unavailable
 
 Pass only if:
 
 - the changed behavior is meaningfully exercised
-- gaps are explicit rather than hidden
-- the chosen test level is justified for the risk and surface area
-- happy path plus meaningful edge, failure, and regression behavior were considered
+- the current slice has no unresolved blocker findings
+- clean-slate review happened when the environment allowed it
+- fallback confidence is recorded honestly when isolation was unavailable
+- every accepted criterion has a named evidence path or an explicit waiver
+- the next slice would not be building on sand
+- `./scripts/workflow/commit-check.sh` passes before commit for non-trivial staged work
 
 Failure action:
 
-- send back to `Validator`
-- or send back to `Builder` if the code is not testable in its current shape
-
-## Gate 7: Review
-
-Objective:
-
-- review quality before more work piles on top
-
-Required artifact:
-
-- findings from `Reviewer`
-- severity for each issue
-- route for each fix: `Builder`, `Validator`, or `Documenter`
-- review lenses checked
-- incompleteness or future-risk notes
-
-Severity:
-
-- `blocker`: must fix before moving on
-- `major`: should fix before the next major slice unless explicitly deferred
-- `minor`: fix when practical
-- `note`: informational
-
-Pass only if:
-
-- there are no unresolved `blocker` findings
-- the current slice is acceptable enough to build on
-- test evidence is strong enough that the next slice is not building on sand
-
-Failure action:
-
-- route fixes back to `Builder` or `Validator`
+- send fixes back to `Builder` or `Validator`
+- reopen Gate 1 or Gate 3 if review proves the plan or architecture is wrong
 
 Loop rule:
 
-- repeat Gates 5-7 for each meaningful slice
+- repeat Gates 4 and 5 for each meaningful slice
 
-## Gate 8: Release Hygiene
-
-Objective:
-
-- align maintenance artifacts with reality
-
-Required artifact:
-
-- `Documenter` report
-- trigger matrix outcome
-- docs, changelog, release notes, examples, migration notes, or commit-story changes, or explicit "none required"
-
-Pass only if:
-
-- required artifacts are updated
-- public or maintainer-facing changes are documented honestly
-- the Documenter checked each trigger explicitly rather than skipping by omission
-
-Failure action:
-
-- send back to `Documenter`
-
-## Gate 9: Final
+## Gate 6: Merge And Completion
 
 Objective:
 
-- make the last holistic ship decision
+- decide whether the task is truly ready to merge, ship, or close
 
 Required artifact:
 
-- `Finaliser` verdict: `ship`, `ship-with-known-risk`, or `continue`
-- blockers
-- non-blocking concerns
-- residual risks
-- unresolved waivers, if any
-- confidence note
-- `Lead` closing statement
+- final acceptance-to-evidence trace
+- `Finaliser` disposition: `ship`, `ship-with-known-risk`, or `hold`
+- unresolved waivers and residual risks
+- workflow-retro signals for escaped defects, repeated findings, or recurring waivers when relevant
+- workflow steward follow-up decision when those retro signals cross the reuse threshold
+- ADR state for required decisions
+- docs, changelog, rollout-note, and backlog decisions
+- rollback owner and stop condition for `T2`
+- observability signals checked for `T2`
 
 Pass only if:
 
-- `Finaliser` has reviewed the finished change
-- `Lead` has recorded the outcome and remaining risk
-- blocker findings are resolved or consciously waived
+- every accepted criterion is matched to evidence or an explicit waiver
+- required ADRs, rollout notes, and deferred-item moves are complete
+- blockers are resolved or clearly held open with a `hold` disposition
+- the owner can explain what is verified, what is inferred, and what remains risky
+- `./scripts/workflow/ship-check.sh` passes before push, merge, or PR creation
 
 Failure action:
 
-- route fixes back to `Builder`, `Validator`, or `Documenter`
-- rerun the necessary lower gates before returning here
+- route the task back to the gate that can actually fix the gap
+- do not close on optimism alone
