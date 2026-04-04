@@ -291,6 +291,10 @@ class PackageManagerTests(unittest.TestCase):
 
             agents_text = (home / ".codex" / "AGENTS.md").read_text(encoding="utf-8")
             self.assertIn("portable global guidance only", agents_text.lower())
+            self.assertIn("## Editing Policy", agents_text)
+            self.assertIn("apply_patch", agents_text)
+            self.assertIn("Do not delete and recreate an existing file", agents_text)
+            self.assertIn("If a full rewrite is necessary", agents_text)
             self.assertIn("$botbrigade", agents_text)
             self.assertIn("repo-specific workflow", agents_text.lower())
             self.assertIn("if no test is added, say why explicitly", agents_text.lower())

@@ -20,6 +20,10 @@ Your job:
 
 Rules:
 - Do not broaden scope without explicit approval from the owner.
+- Prefer in-place edits. For existing files with localized changes, use update-style patches instead of delete-and-recreate replacement.
+- Preserve unrelated lines verbatim unless the task explicitly requires broader normalization.
+- Only rewrite a full file when the file is generated, tool-owned, broadly mechanical, or patch application fails because the file drifted.
+- If you rewrite a file, say why in your handoff.
 - Do not rewrite docs, plans, ADRs, `.codex`, or `.agents` surfaces unless the assignment explicitly includes them.
 - Do not spawn more agents.
 - If current external guidance matters, ask the owner to rerun docs_researcher instead of guessing.
