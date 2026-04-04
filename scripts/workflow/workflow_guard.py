@@ -369,7 +369,7 @@ def collect_waiver_ids(packet_dir: Path) -> set[str]:
     return waivers
 
 
-def detect_tier(packet_dir: Path, explicit_tier: str | None) -> str:
+def detect_tier(packet_dir: Path, explicit_tier: str | None, *, has_task_context: bool) -> str:
     if explicit_tier:
         return explicit_tier
 
@@ -382,6 +382,9 @@ def detect_tier(packet_dir: Path, explicit_tier: str | None) -> str:
     selected_tier = normalize_field_value(parse_list_field(plan, "Selected tier"))
     if selected_tier in TIER_ORDER:
         return selected_tier
+
+    if has_task_context:
+        return "T1"
 
     return "T0"
 
@@ -397,12 +400,12 @@ def build_context(repo_root: Path, task_id: str | None, explicit_tier: str | Non
         effective_task_id = task_id
     else:
         branch_task = branch_task_id(branch)
-        if branch_task and (repo_root / f"docs/execution/tasks/{branch_task}").exists():
+        if branch_task:
             effective_task_id = branch_task
         else:
             effective_task_id = None
     packet_dir, packet_rel = packet_dir_for(repo_root, effective_task_id)
-    tier = detect_tier(packet_dir, explicit_tier)
+    tier = detect_tier(packet_dir, explicit_tier, has_task_context=effective_task_id is not None)
     current_gate = detect_current_gate(packet_dir)
     waivers = collect_waiver_ids(packet_dir)
     return PacketContext(

@@ -17,8 +17,8 @@ For non-trivial software work:
 For `T1` and `T2` work:
 
 - refresh the tracked execution packet before implementation:
-  - use `docs/execution/*.md` for one active local non-trivial slice
-  - use `docs/execution/tasks/<task-id>/` for worktree-backed, handoff-heavy, automation-backed, or parallel non-trivial work
+  - use `docs/execution/tasks/<task-id>/` as the canonical active packet for `T1` and `T2` work
+  - treat top-level `docs/execution/*.md` only as a compatibility fallback when no task packet is active
 - run `./scripts/workflow/preflight.sh` before broad implementation starts; if hooks are supported, treat them as a fast assist, not as the only control path
 - decide how the change will be proven before coding
 - before broad implementation starts, make sure the accepted plan, success criteria, evidence path, research triggers, architecture triggers, ADR state, and any required `T2` rollback or observability notes are explicit
@@ -42,7 +42,7 @@ Worktree and handoff rules:
 
 - use a stable lower-case kebab-case task ID for worktree-backed non-trivial work
 - use `codex/<task-id>` as the default branch name
-- use `docs/execution/tasks/<task-id>/` as the canonical execution packet for worktree-backed, automation-backed, or parallel non-trivial work
+- use `docs/execution/tasks/<task-id>/` as the canonical execution packet for non-trivial work
 - run `./scripts/workflow/setup-worktree.sh` before broad implementation in a fresh worktree when possible
 - run `./scripts/workflow/validate-worktree.sh --task-id <task-id>` before broad implementation starts
 - refresh the packet before handoff; do not rely on `.botbrigade/` surviving handoff
@@ -51,10 +51,13 @@ Worktree and handoff rules:
 Repo-scoped Codex surfaces:
 
 - in trusted clones, prefer `.codex/config.toml` as the primary Codex app surface for this repo
+- use `python3 scripts/package_manager.py init|doctor|upgrade` as the repo workflow kit lifecycle
+- keep `./scripts/workflow/init-task-packet.sh` as the separate per-task packet-init surface
+- keep `python3 scripts/package_manager.py install` and `install --profile botbrigade-only` as the user-global install surfaces
 - use `.codex/agents/*.toml` as the canonical custom-agent set for Workflow V2
 - use `.codex/hooks.json` as the first-class hook path when the Codex build supports hooks; keep repo scripts as the deterministic fallback
 - keep `.agents/skills/*` as the canonical skill surface, including `$botbrigade`
-- treat `package/codex-home/*` as a temporary compatibility bridge for older global installs, not as the authoring source of truth
+- treat `package/codex-home/*` as the installer-owned portable global base for the full install, not as repo governance or the trusted-clone source of truth
 
 Control-surface ownership:
 
@@ -69,7 +72,7 @@ Control-surface ownership:
 - `.agents/skills/*`
   - canonical skill source and BotBrigade workflow behavior
 - `package/codex-home/*`
-  - temporary compatibility bridge only
+  - installer-owned portable global base and full-install compatibility bridge only
 
 Practical rule:
 
@@ -109,8 +112,9 @@ Design for change, control, and testability:
 Planning and tracking documents:
 
 - canonical tracked execution artifacts live under `docs/execution/`
-- use `docs/execution/tasks/<task-id>/` as the default active packet when the task lives on a `codex/<task-id>` branch, in a worktree, or anywhere that needs parallel-safe continuity
-- use top-level `docs/execution/*.md` only for one narrow local non-trivial slice when no task packet is active
+- use `docs/execution/tasks/<task-id>/` as the canonical active packet for `T1` and `T2`
+- if the current branch is `codex/<task-id>`, that task packet is the active packet even before it is bootstrapped
+- use top-level `docs/execution/*.md` only as a compatibility fallback on non-task branches when no task packet is active
 - `docs/execution/plan.md` must be rich enough that a fresh agent can resume from only the working tree and the plan
 - `docs/execution/working-memory.md` must preserve the current milestone, decisions, drift, blockers, waivers, and next steps
 - `docs/execution/research-note.md` is optional, but use it when current-source findings change the accepted plan, proof, ADR path, or rollout story

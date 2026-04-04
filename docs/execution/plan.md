@@ -21,7 +21,7 @@ Verified:
 - Reuse the existing `docs/execution/` and `docs/adr/` structure as the canonical tracked artifact system instead of inventing a second model.
 - Remove or neutralize any remaining live guidance that treats ignored files or root shims as shared workflow memory.
 - Strengthen the templates, scripts, and tests so the canonical artifact model is operational, resumable, and auditable.
-- Preserve lightweight `T0` behavior and the top-level local packet mode for one narrow local non-trivial slice.
+- Preserve lightweight `T0` behavior and keep the top-level packet only as a compatibility fallback, not as a peer non-trivial packet mode.
 
 ## Plan Acceptance Criteria
 
@@ -141,10 +141,10 @@ Verified:
 
 - This slice refreshed user-facing and maintainer-facing docs because it changed what is canonical, what is scratch, and how compatibility shims behave.
 - No `CHANGELOG.md` update is currently expected because this repo does not use one as the live release-history surface.
-- The long-term fate of the top-level local packet remains deferred to backlog and later dogfooding.
+- The long-term question is no longer whether the top-level packet is a peer mode; ADR-0010 narrows it to a compatibility fallback only.
 
 ## Resume Guide
 
 - On branch-backed non-trivial work, start with `docs/execution/tasks/<task-id>/`.
-- Use this top-level packet only when no task packet is active and you need the local-mode compatibility path.
+- Use this top-level packet only as a compatibility fallback when no task packet is active.
 - The most important closeout evidence for this slice lives in `docs/execution/test-report.md`, `docs/execution/review-report.md`, `docs/execution/release-rollout-note.md`, and ADR-0001.

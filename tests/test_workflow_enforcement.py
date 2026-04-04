@@ -557,7 +557,7 @@ class WorkflowEnforcementTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, msg=result.stdout + result.stderr)
             self.assertIn("Result: passed", result.stdout)
 
-    def test_preflight_uses_top_level_packet_when_branch_task_packet_does_not_exist(self) -> None:
+    def test_preflight_requires_task_packet_on_codex_branch(self) -> None:
         with tempfile.TemporaryDirectory() as tmp_dir:
             repo_root = Path(tmp_dir)
             subprocess.run(["git", "init", "-q", str(repo_root)], check=True, capture_output=True, text=True)
@@ -571,9 +571,28 @@ class WorkflowEnforcementTests(unittest.TestCase):
 
             result = self.run_guard(repo_root, "preflight")
 
+            self.assertEqual(result.returncode, 1, msg=result.stdout + result.stderr)
+            self.assertIn("WF-PLAN", result.stdout)
+            self.assertIn("docs/execution/tasks/demo/working-memory.md", result.stdout)
+            self.assertNotIn("Workflow preflight check for `docs/execution`", result.stdout)
+
+    def test_preflight_uses_top_level_packet_as_compatibility_fallback_off_task_branch(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            repo_root = Path(tmp_dir)
+            subprocess.run(["git", "init", "-q", str(repo_root)], check=True, capture_output=True, text=True)
+            subprocess.run(
+                ["git", "-C", str(repo_root), "checkout", "-b", "feature/demo"],
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            self.write_ready_packet(repo_root, tier="T1", task_id="top-level-demo")
+
+            result = self.run_guard(repo_root, "preflight")
+
             self.assertEqual(result.returncode, 0, msg=result.stdout + result.stderr)
-            self.assertIn("docs/execution", result.stdout)
-            self.assertNotIn("docs/execution/tasks/demo", result.stdout)
+            self.assertIn("Workflow preflight check for `docs/execution`", result.stdout)
+            self.assertNotIn("docs/execution/tasks/top-level-demo", result.stdout)
 
     def test_preflight_blocks_t2_when_rollback_notes_are_still_placeholder(self) -> None:
         with tempfile.TemporaryDirectory() as tmp_dir:

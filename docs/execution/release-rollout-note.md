@@ -6,7 +6,7 @@ Verified:
 - Phase 1 now treats tracked execution docs under `docs/execution/` and ADRs under `docs/adr/` as the only canonical shared workflow memory.
 - Root `CURRENT_WORK.md` and root `BACKLOG.md` now act as compatibility pointers instead of active execution boards.
 - `.botbrigade/` remains available only as optional local scratch, and `setup-worktree.sh` no longer creates it automatically.
-- Branch-backed non-trivial work now documents `docs/execution/tasks/<task-id>/` as the default active packet, while top-level `docs/execution/*.md` remains the lightweight compatibility mode.
+- Branch-backed and other new non-trivial work now treat `docs/execution/tasks/<task-id>/` as the canonical active packet, while top-level `docs/execution/*.md` remains only as a compatibility fallback.
 - Templates, ADR shape, guard checks, and integrity tests were tightened so the contract is operational instead of only descriptive.
 
 ## Migration Notes
@@ -34,12 +34,12 @@ Verified:
 ## Fallback And Compatibility
 
 Verified:
-- The top-level `docs/execution/*.md` packet still exists as the compatibility local mode for one narrow non-trivial slice.
+- The top-level `docs/execution/*.md` packet still exists only as a compatibility fallback on non-task branches.
 - Root `CURRENT_WORK.md` and root `BACKLOG.md` remain as migration shims for readers who still look there first.
 - `.botbrigade/` remains available for optional private notes, but it no longer carries any shared continuity promises.
-- Package-manager install behavior stays intact; the full install still links the repo `AGENTS.md`, and the updated wording now reflects the shim and canonical-artifact rules.
+- Package-manager install behavior stays intact; later install-boundary work can change managed global sources without changing this packet rule.
 
 ## Open Risks
 
 Pending:
-- The top-level local packet path is intentionally preserved for lightweight behavior, so it still needs ongoing doc and test discipline to avoid drifting relative to task packets.
+- The top-level compatibility fallback is intentionally preserved for safety, so it still needs ongoing doc and test discipline to avoid drifting relative to task packets.

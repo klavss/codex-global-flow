@@ -1,7 +1,7 @@
-# Compatibility bridge fragment for the older full global install path.
-# Canonical authoring lives in `.codex/config.toml`, `.codex/agents/*.toml`,
-# `AGENTS.md`, and the repo docs. Keep this file as the installer-owned mirror
-# of the helper registry that still makes sense globally.
+# Portable global-base fragment for the full install path.
+# Pair this file with `package/codex-home/AGENTS.md` and
+# `package/codex-home/agents/*.toml`. Repo workflow authoring still lives in the
+# repo root `AGENTS.md`, repo `.codex/`, and the repo docs.
 
 [agents.planner]
 description = "Read-only Gate 1 planning helper for turning the request into a resumable plan with evidence and ADR triggers."

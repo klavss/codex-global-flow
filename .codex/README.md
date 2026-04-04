@@ -20,13 +20,32 @@ This folder does not own the whole workflow contract.
 - [`../.agents/skills/`](../.agents/skills/)
   - canonical skill source
 - [`../package/codex-home/`](../package/codex-home/)
-  - temporary compatibility bridge for the older full-install path
+  - installer-owned portable global base for the full-install path, not repo governance
 
 ## Trust First
 
 Trust the repo so [config.toml](config.toml) and the custom agents under [agents/](agents/) can load.
 
 Use `/status` if you want to confirm that the repo config is active. In surfaces that expose it, `/debug-config` can help troubleshoot config precedence.
+
+This is the trusted repo path for Workflow V2 in this repository.
+
+## Repo Kit Lifecycle
+
+Use the repo workflow-kit lifecycle when you need to bootstrap, validate, or refresh the repo-level workflow surfaces themselves:
+
+```bash
+python3 scripts/package_manager.py init --repo /path/to/repo --source /path/to/codex-global-flow
+python3 scripts/package_manager.py doctor
+python3 scripts/package_manager.py upgrade --repo /path/to/repo --source /path/to/codex-global-flow
+```
+
+Important:
+
+- `init` here bootstraps the repo workflow kit
+- it does not create a task packet
+- task packets still use `./scripts/workflow/init-task-packet.sh --task-id <task-id> ...`
+- `doctor` checks the repo workflow contract and does not replace `preflight.sh` for a live task
 
 ## Quick Start In The Codex App
 
@@ -44,7 +63,7 @@ For non-trivial work:
 ./scripts/workflow/preflight.sh --task-id <task-id>
 ```
 
-That path bootstraps tracked execution packets. It does not create `.botbrigade/`, because scratch space is optional and non-canonical.
+That path bootstraps tracked task packets. Use those packets for new `T1` and `T2` slices even if you stay in `Local` mode. It does not create `.botbrigade/`, because scratch space is optional and non-canonical.
 
 If the work stays on the worktree, create the branch there and use `codex/<task-id>`. Fresh Codex worktree threads start in detached HEAD by default.
 

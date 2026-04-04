@@ -4,4 +4,5 @@ This file is only for intentionally deferred work. It is not an active task boar
 
 | Deferred item | Why deferred | Return trigger | Owner |
 | --- | --- | --- | --- |
-| Re-evaluate whether the top-level `docs/execution/*.md` packet should stay as a long-term compatibility mode or collapse into an index later. | Phase 1 keeps the top-level packet to preserve lightweight local behavior, but task packets are now the clearer active default on branch-backed non-trivial work. | After more real local-mode and task-packet dogfooding | workflow owner |
+| Decide whether the top-level `docs/execution/*.md` compatibility fallback should later collapse into a thinner pointer surface | ADR-0010 intentionally keeps the fallback for safety in this branch instead of widening the slice into a removal project. | After the repo no longer depends on fallback-only local slices | workflow owner |
+| Decide whether repo-kit `upgrade` should prune known stale managed workflow files instead of only refreshing the current managed set | This slice keeps `upgrade` small and safe by refreshing managed files without inventing a broader pruning or manifest-migration model. | After real repo-kit upgrades show that stale managed files are a practical maintenance problem | workflow owner |

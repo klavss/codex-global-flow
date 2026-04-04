@@ -3,165 +3,181 @@
 ## Objective
 
 Verified:
-- Implement Phase 1 of Workflow V2 by replacing the split or fragile working-memory model with one tracked, durable artifact system that supports worktrees, handoff, interruption recovery, and multi-agent collaboration.
+- Resolve the final merge blocker in the fresh repo-bootstrap path without reopening Workflow V2 design.
+- Keep `setup-worktree.sh` lightweight and truthful for repos bootstrapped by the repo workflow-kit lifecycle.
+- Refresh the task packet and evidence so the branch closeout matches the real fixed behavior.
 
 ## Tier And Entry Check
 
 - Task ID: `workflow-v2-review`
 - Selected tier: `T2`
-- Why this tier: the slice changes workflow rules, tracked artifact ownership, compatibility shims, templates, enforcement behavior, and maintainer-facing documentation
-- Why a lower tier is not enough: the blast radius crosses architecture, control surfaces, migration shims, and proof expectations
+- Why this tier: this slice changes workflow bootstrap behavior, repo-test helper behavior, and maintainer-facing workflow docs
+- Why a lower tier is not enough: the blast radius crosses repo bootstrap, worktree onboarding, and final merge evidence
 - Owner: main Codex write lane
-- Isolation expectation: keep one owner in the write lane; record `single-thread fallback` because helper agents cannot be spawned unless the user explicitly asks for delegation
+- Isolation expectation: one owner in the write lane; record `single-thread fallback` because helper delegation is not allowed in this session
 - Execution packet: `docs/execution/tasks/workflow-v2-review`
 
 ## Accepted Execution Brief
 
 Verified:
-- Reuse the existing `docs/execution/` and `docs/adr/` structure as the canonical tracked artifact system instead of inventing a second model.
-- Remove or neutralize any remaining live guidance that treats ignored files or root shims as shared workflow memory.
-- Strengthen the templates, scripts, and tests so the canonical artifact model is operational, resumable, and auditable.
-- Preserve lightweight `T0` behavior and the top-level local packet mode for one narrow local non-trivial slice.
+- Inspect the listed workflow scripts, package-manager lifecycle surface, docs, and relevant tests.
+- Confirm whether the real blocker is only the hard requirement in `setup-worktree.sh` or also the nearby assumptions in `run-repo-tests.sh` and the worktree docs.
+- Prefer the smallest coherent fix:
+  - relax the bootstrap hard requirement
+  - keep `setup-worktree.sh` lightweight
+  - do not broaden repo-kit packaging unless the existing contract cannot be made truthful otherwise
+- Re-run the fresh temp-repo bootstrap path end to end after the fix.
+- Re-run the required workflow gates on this branch.
+- Run the smallest relevant Python tests first, then expand to the full suite because the change touches shared workflow behavior.
 
 ## Plan Acceptance Criteria
 
 - A fresh agent can resume from the working tree and this plan alone.
-- The accepted scope is clear enough to update docs, scripts, tests, and shims without reopening broader workflow design.
-- The shared memory story is singular: tracked `docs/execution/` plus `docs/adr/` are canonical, and `.botbrigade/` is scratch only.
-- The proof plan is concrete enough to show the contract change is real, not only described.
+- The documented fresh repo workflow is honest for a repo created through `python3 scripts/package_manager.py init`.
+- The final evidence set proves both the blocker fix and the surrounding workflow contract.
 
 ## Success Criteria
 
-| Acceptance criterion | Planned evidence | Evidence owner | Status |
-| --- | --- | --- | --- |
-| Every live workflow surface treats tracked execution docs as the canonical shared memory and `.botbrigade/` as scratch only. | Updated `AGENTS.md`, `README.md`, `.agents/skills/botbrigade/**`, `.codex/README.md`, and repo docs. | owner | `in_progress` |
-| Root compatibility shims no longer act like active boards. | `CURRENT_WORK.md` and `BACKLOG.md` become migration pointers instead of live task memory. | owner | `planned` |
-| The execution templates are operational enough for handoff and interruption recovery. | Updated templates plus integrity tests that check the required sections and guidance. | owner | `planned` |
-| Workflow scripts and checks reinforce the canonical packet model instead of scratch-first behavior. | Updated `setup-worktree.sh`, `validate-worktree.sh`, `workflow_guard.py`, and enforcement tests. | owner | `planned` |
-| The repo can prove the contract with tests and workflow checks. | Workflow guard scripts plus targeted repo tests and, if practical, the full suite. | owner | `planned` |
+| Acceptance criterion | Planned evidence | Failure or regression case to cover | Evidence owner | Status |
+| --- | --- | --- | --- | --- |
+| A fresh temp repo can follow the documented bootstrap path. | Real temp-repo run of `init`, `setup-worktree.sh`, `init-task-packet.sh`, `validate-worktree.sh`, and `doctor`. | A newly bootstrapped repo still stops on a missing workflow test file or another hidden assumption. | owner | `verified` |
+| `setup-worktree.sh` stays lightweight and no longer depends on repo-local workflow tests. | Script diff plus integrity coverage that no longer copies `tests/test_workflow_integrity.py` into the temp repo. | The script still requires source-repo-only test surfaces, or the fix quietly broadens repo-kit packaging. | owner | `verified` |
+| `run-repo-tests.sh` behaves coherently for a fresh bootstrapped repo. | Temp-repo run plus targeted test coverage for the no-`tests/` case. | The helper still crashes in a bootstrapped repo with no `tests/` directory, while docs keep teaching it. | owner | `verified` |
+| Worktree docs teach the corrected path honestly. | Updated `docs/worktree-protocol.md`, `docs/codex-app-workflow.md`, and script next-step text. | Docs keep teaching `run-repo-tests.sh` or bootstrap requirements as unconditional when the repo surface may not exist yet. | owner | `verified` |
+| The branch still passes its required workflow and regression proof. | `preflight.sh`, `validate-worktree.sh`, `audit-workflow.sh`, `commit-check.sh`, `ship-check.sh`, targeted tests, and full unittest discovery. | The blocker fix breaks shared workflow behavior or leaves the active packet stale. | owner | `verified` |
 
 ## Constraints And Assumptions
 
 Verified:
-- Keep the slice focused on workflow-contract surfaces, not unrelated product or package cleanup.
-- Preserve lightweight behavior for `T0` tasks.
-- Keep compatibility shims explicit instead of silently removing them.
-- Do not rely on ignored scratch notes for any shared continuity claim.
+- Do not redesign Workflow V2.
+- Do not reopen broader repo-kit or task-packet design questions.
+- Do not broaden repo-kit packaging with copied workflow-test files unless the smaller contract fix fails.
+- Keep the final change merge-oriented and minimal.
 
 Inferred:
-- The strongest path is to harden the current tracked artifact model rather than replacing it again.
-- Updating ADR-0001 is sufficient for the durable Phase 1 decision record; a new ADR is not required unless the scope expands beyond canonical artifact ownership.
+- The root mismatch is between repo-kit bootstrap promises and the assumptions inside `setup-worktree.sh`, `run-repo-tests.sh`, and nearby docs.
+- A truthful skip for repos with no `tests/` directory is smaller and cleaner than shipping repo-specific workflow tests into every bootstrapped target repo.
 
 ## Non-Goals
 
-- No new recurring automation schedules.
-- No new global-install redesign beyond the docs and checks needed to keep the artifact model honest.
-- No attempt to archive or normalize every historical execution packet in this slice.
+- Do not create a new repo bootstrap surface.
+- Do not copy this repo's workflow tests into target repos unless forced by proof.
+- Do not redesign `run-repo-tests.sh` into a general multi-framework test runner.
+- Do not reopen ADR scope unless the fix crosses into a new control-surface decision.
 
 ## Research Triggers
 
 | Trigger category | Why it applies here | Source to check | Owner | Status |
 | --- | --- | --- | --- | --- |
-| major architecture decision | the slice finalizes the canonical tracked-memory contract and the role of compatibility shims | local ADRs, design docs, workflow docs, and scripts | owner | `done` |
-| migration or data-model change | root shims, task packets, and scratch semantics are part of repo migration behavior | local docs, templates, and enforcement scripts | owner | `done` |
-| testing-strategy uncertainty | the repo needs the smallest useful checks that prove template and script integrity | `tests/test_workflow_integrity.py`, `tests/test_workflow_enforcement.py`, and `scripts/workflow/workflow_guard.py` | owner | `done` |
-| UX, DX, or operator-surface choice | README, setup scripts, and Codex app docs must explain canonical versus scratch behavior clearly | `README.md`, `.codex/README.md`, `docs/codex-app-workflow.md`, and `docs/worktree-protocol.md` | owner | `done` |
+| workflow-contract change | the blocker is about live bootstrap promises versus actual script behavior | listed scripts, worktree docs, packet docs, and package-manager lifecycle contract | owner | `done` |
+| testing-strategy uncertainty | the blocker needs the smallest useful regression coverage plus a real temp-repo repro | `tests/test_package_manager.py`, `tests/test_workflow_integrity.py`, and the temp-repo smoke path | owner | `done` |
+| UX, DX, or operator-surface choice | the next-step wording must stay honest for a fresh repo with no test surface yet | `setup-worktree.sh`, `docs/worktree-protocol.md`, `docs/codex-app-workflow.md`, `README.md`, and `.codex/README.md` | owner | `done` |
 
 Research update rule:
-- Create or refresh `research-note.md` only when a trigger fires and the findings could change scope, proof, risks, ADRs, or rollout.
-- If research only confirms the current plan, summarize that here instead of creating extra noise.
-- If research changes an architecture, dependency, control-surface, migration, or rollback decision, update the ADR too.
+- Refresh `research-note.md` only if findings change scope, proof, or the ADR path.
+- Keep the note short and local because this blocker is resolved inside repo-owned surfaces.
+
+## Architecture And Control-Surface Triggers
+
+- Architecture gate required: yes
+- Triggered by: workflow bootstrap behavior, repo-test helper behavior, and maintainer-facing worktree guidance
+- Stable boundaries or invariants:
+  - repo-kit `init` bootstraps workflow surfaces, not repo-specific workflow tests
+  - `setup-worktree.sh` stays lightweight
+  - task-packet init stays separate
+  - docs must not promise a mandatory test surface that the repo-kit lifecycle does not install
+- Rejected options worth recording:
+  - package `tests/test_workflow_integrity.py` into target repos by default
+  - broaden `run-repo-tests.sh` into a larger framework-detection project
+  - reopen the repo-kit design instead of fixing the concrete contract mismatch
 
 ## ADR And Architecture Decision Record
 
 - ADR required: yes
-- Why: this slice changes the workflow contract, tracked artifact ownership, compatibility shims, and control-surface expectations
-- Path: `docs/adr/ADR-0001-canonical-execution-artifacts.md`
+- Why: this `T2` fix changes workflow-control surfaces and is governed by the accepted repo-kit lifecycle decision
+- Path: `docs/adr/ADR-0011-repo-workflow-kit-lifecycle.md`
+- Status: `accepted`
+- Existing decisions checked: `docs/adr/ADR-0004-worktree-protocol-bootstrap-and-handoff.md` and `docs/adr/ADR-0011-repo-workflow-kit-lifecycle.md`
+- Decision owner: workflow owner
 
 ## Rollback, Reversibility, And Observability
 
 Verified:
-- Roll back this slice by reverting the workflow docs, templates, scripts, integrity tests, and ADR-0001 together if the new contract proves confusing or overly strict.
-- Stop and hold completion if the docs, scripts, and tests no longer agree on what is canonical.
-- Required signals are passing `preflight`, `audit-workflow`, `commit-check`, `ship-check`, and the targeted workflow tests. Run the full suite if the changed surfaces end up broader than expected.
+- Rollback owner: workflow owner
+- Rollback action: revert the bootstrap helper, repo-test helper, matching docs, tests, and packet updates together
+- Reversibility limits: the scripts, docs, and packet evidence need to move together or the repo will become dishonest again
+- Stop condition: hold if the fresh temp-repo bootstrap path still depends on missing repo-local tests, or if the docs still overpromise the repo-test helper
+- Observability signals to watch: fresh temp-repo bootstrap proof, the five workflow gate scripts, and `python3 -m unittest discover -s tests -p 'test_*.py'`
+- Expected failure modes: hidden repo-test assumptions in bootstrap scripts, docs that still teach repo tests as unconditional, or regressions in named task-packet bootstrap and validation
 
 ## Affected Surfaces
 
-- `docs/execution/tasks/workflow-v2-review/working-memory.md`
-- `docs/execution/tasks/workflow-v2-review/plan.md`
-- `docs/execution/tasks/workflow-v2-review/research-note.md`
-- `docs/execution/tasks/workflow-v2-review/review-report.md`
-- `docs/execution/tasks/workflow-v2-review/test-report.md`
-- `docs/execution/tasks/workflow-v2-review/release-rollout-note.md`
-- `CURRENT_WORK.md`
-- `AGENTS.md`
-- `README.md`
-- `docs/execution/README.md`
-- `docs/execution/tasks/README.md`
-- `docs/execution/templates/working-memory.md`
-- `docs/execution/templates/plan.md`
-- `docs/execution/templates/review-report.md`
-- `docs/execution/templates/test-report.md`
-- `docs/execution/templates/backlog.md`
-- `docs/execution/templates/release-rollout-note.md`
-- `docs/adr/ADR-template.md`
-- `docs/adr/ADR-0001-canonical-execution-artifacts.md`
+- `scripts/workflow/setup-worktree.sh`
+- `scripts/workflow/run-repo-tests.sh`
 - `docs/worktree-protocol.md`
 - `docs/codex-app-workflow.md`
-- `.codex/README.md`
-- `.agents/skills/botbrigade/SKILL.md`
-- `.agents/skills/botbrigade/agents/openai.yaml`
-- `.agents/skills/botbrigade/references/working-memory.md`
-- `.agents/skills/botbrigade-plan/SKILL.md`
-- `.agents/skills/botbrigade-review/SKILL.md`
-- `scripts/workflow/setup-worktree.sh`
-- `scripts/workflow/init-task-packet.sh`
-- `scripts/workflow/validate-worktree.sh`
-- `scripts/workflow/workflow_guard.py`
-- `tests/test_workflow_integrity.py`
-- `tests/test_workflow_enforcement.py`
 - `tests/test_package_manager.py`
+- `tests/test_workflow_integrity.py`
+- `docs/execution/tasks/workflow-v2-review/*`
 
 ## Milestones And Review Loops
 
-1. [ ] Refresh the active execution packet and ADR path for the Phase 1 slice.
-2. [ ] Update the templates, shims, docs, skill references, and prompts so the tracked packet is the only durable shared memory model.
-3. [ ] Tighten scripts and checks around task-packet integrity, resumability, and scratch-only `.botbrigade/` behavior.
-4. [ ] Run workflow checks and targeted tests, then expand to the full suite if the final diff justifies it.
-5. [ ] Refresh closeout artifacts with the exact evidence, migration notes, compatibility shims, and residual risks.
+1. [x] Reproduce the blocker in a fresh repo bootstrapped with `package_manager.py init`.
+2. [x] Implement the smallest coherent script and doc fix.
+3. [x] Prove the targeted regression cases around bootstrap and repo-test skipping.
+4. [x] Re-run the required branch workflow gates and full unittest discovery.
+5. [x] Refresh the packet closeout docs with the corrected proof.
+
+Continuation rule:
+- Do not return to merge closeout until the temp-repo repro, branch workflow gates, full suite, and packet truth all agree.
 
 ## Codex App Routing
 
 - Owner lane: main Codex thread
-- Recommended repo `.codex` helpers: none for this slice because the environment requires recorded `single-thread fallback`
+- Recommended repo `.codex` helpers: none in this session because helper delegation is not allowed
 - Useful slash commands: `/status`, `/diff`, `/review`
 - Suggested branch: `codex/workflow-v2-review`
 - Suggested worktree: `../worktrees/workflow-v2-review`
-- Handoff or resume note: start with the tracked execution docs, then inspect the workflow templates, shims, scripts, and integrity tests together
+- Handoff or resume note: start with the temp-repo repro results, then compare `setup-worktree.sh`, `run-repo-tests.sh`, and the updated worktree docs together
 
 ## Validation Strategy
 
-- Run the workflow guard scripts on the active task packet:
+- Fresh temp-repo bootstrap repro:
+  - create a temporary Git repo
+  - run `python3 scripts/package_manager.py init --repo <temp-repo> --source <this-repo>`
+  - run `./scripts/workflow/setup-worktree.sh`
+  - run `./scripts/workflow/init-task-packet.sh --task-id <temp-task> --tier T1 --mode worktree`
+  - run `./scripts/workflow/validate-worktree.sh --task-id <temp-task>`
+  - run `python3 scripts/package_manager.py doctor`
+  - run `./scripts/workflow/run-repo-tests.sh`
+- Branch workflow gates:
   - `./scripts/workflow/preflight.sh --task-id workflow-v2-review`
+  - `./scripts/workflow/validate-worktree.sh --task-id workflow-v2-review`
   - `./scripts/workflow/audit-workflow.sh --task-id workflow-v2-review`
   - `./scripts/workflow/commit-check.sh --task-id workflow-v2-review`
   - `./scripts/workflow/ship-check.sh --task-id workflow-v2-review`
-- Run targeted test suites:
-  - `python3 -m unittest tests.test_workflow_integrity -v`
-  - `python3 -m unittest tests.test_workflow_enforcement -v`
-  - `python3 -m unittest tests.test_package_manager -v`
-- Run the full repo suite if the final changed-surface set still touches enough shared workflow or install behavior to justify it:
+- Smallest relevant tests:
+  - targeted `tests.test_package_manager`
+  - targeted `tests.test_workflow_integrity`
+- Expanded suite:
   - `python3 -m unittest discover -s tests -p 'test_*.py'`
+- Happy path:
+  - fresh repo bootstrap succeeds without copied workflow tests
+  - docs point to the corrected bootstrap path honestly
+  - repo-test helper skips cleanly when the repo has no `tests/` directory yet
+- Edge or regression path:
+  - named task-packet bootstrap still works
+  - docs and tests do not quietly drift back to requiring `tests/test_workflow_integrity.py`
 
 ## Docs, Rollout, And Deferred Impact
 
-- This slice must refresh user-facing and maintainer-facing docs because it changes what is canonical, what is scratch, and how compatibility shims behave.
-- No `CHANGELOG.md` update is currently expected because this repo does not use one as the live release-history surface.
-- If the top-level local packet mode still feels ambiguous after this slice, defer any larger redesign to `docs/execution/backlog.md` instead of widening scope here.
+- Update the worktree docs because the user-facing next-step flow changed.
+- Update the active packet because the prior closeout state is no longer truthful.
+- No `CHANGELOG.md` update is needed because this repo does not use one.
+- No new backlog item is needed unless the fix exposes another bootstrap mismatch.
 
 ## Resume Guide
 
-- Start with `docs/execution/tasks/workflow-v2-review/working-memory.md` for the current milestone, decisions, and waiver.
-- Then inspect the canonical artifact docs and templates together: `docs/execution/README.md`, `docs/execution/tasks/README.md`, and `docs/execution/templates/*`.
-- Review the workflow-control surfaces next: `AGENTS.md`, `README.md`, `.agents/skills/botbrigade/**`, `.codex/README.md`, `docs/codex-app-workflow.md`, and `docs/worktree-protocol.md`.
-- Finish with the enforcement surfaces: `scripts/workflow/setup-worktree.sh`, `scripts/workflow/validate-worktree.sh`, `scripts/workflow/workflow_guard.py`, `tests/test_workflow_integrity.py`, and `tests/test_workflow_enforcement.py`.
+- Start with `scripts/workflow/setup-worktree.sh`, `scripts/workflow/run-repo-tests.sh`, and the temp-repo repro output.
+- Then check `docs/worktree-protocol.md`, `docs/codex-app-workflow.md`, `tests/test_package_manager.py`, and `tests/test_workflow_integrity.py`.
+- Use the branch workflow gates and the full unittest discovery run as the final merge proof.

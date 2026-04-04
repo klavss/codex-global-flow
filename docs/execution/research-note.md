@@ -43,4 +43,4 @@ Inferred:
 ## Open Questions
 
 Pending:
-- Whether the top-level `docs/execution/*.md` packet should remain a long-term second mode or later collapse into an index is still a deferred product choice, not part of this slice
+- Whether the top-level `docs/execution/*.md` compatibility fallback should later collapse into a thinner pointer surface is still a deferred product choice, not part of this slice

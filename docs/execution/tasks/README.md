@@ -1,10 +1,17 @@
 # Task Packets
 
-Use this folder for the active packet on branch-backed, worktree-backed, handoff-heavy, automation-backed, or parallel `T1` and `T2` work.
+Use this folder for the canonical active packet on `T1` and `T2` work.
 
-This is the default active packet on `codex/<task-id>` branches, and it is the packet the workflow guard treats as canonical there.
+This is the packet the workflow guard treats as canonical on `codex/<task-id>` branches, in worktrees, and in any other non-trivial slice that needs resumable shared continuity.
 
-The top-level `docs/execution/*.md` packet is the compatibility local mode for one narrow non-trivial slice when no task packet is active.
+The top-level `docs/execution/*.md` packet remains only as a compatibility fallback on non-task branches when no task packet is active.
+
+The repo workflow kit lifecycle is separate:
+
+- `python3 scripts/package_manager.py init` bootstraps repo workflow surfaces
+- `python3 scripts/package_manager.py doctor` checks repo workflow health
+- `python3 scripts/package_manager.py upgrade` refreshes repo workflow surfaces
+- `./scripts/workflow/init-task-packet.sh --task-id <task-id> ...` is still the task-packet init surface
 
 ## Naming
 

@@ -2,52 +2,52 @@
   "manifest_version": 2,
   "managed_links": [
     {
-      "source": "AGENTS.md",
+      "source": "package/codex-home/AGENTS.md",
       "target": "~/.codex/AGENTS.md",
       "kind": "file"
     },
     {
-      "source": ".codex/agents/planner.toml",
+      "source": "package/codex-home/agents/planner.toml",
       "target": "~/.codex/agents/planner.toml",
       "kind": "file"
     },
     {
-      "source": ".codex/agents/clean_slate_reviewer.toml",
+      "source": "package/codex-home/agents/clean_slate_reviewer.toml",
       "target": "~/.codex/agents/clean_slate_reviewer.toml",
       "kind": "file"
     },
     {
-      "source": ".codex/agents/architecture_reviewer.toml",
+      "source": "package/codex-home/agents/architecture_reviewer.toml",
       "target": "~/.codex/agents/architecture_reviewer.toml",
       "kind": "file"
     },
     {
-      "source": ".codex/agents/implementation_worker.toml",
+      "source": "package/codex-home/agents/implementation_worker.toml",
       "target": "~/.codex/agents/implementation_worker.toml",
       "kind": "file"
     },
     {
-      "source": ".codex/agents/code_reviewer.toml",
+      "source": "package/codex-home/agents/code_reviewer.toml",
       "target": "~/.codex/agents/code_reviewer.toml",
       "kind": "file"
     },
     {
-      "source": ".codex/agents/qa_reviewer.toml",
+      "source": "package/codex-home/agents/qa_reviewer.toml",
       "target": "~/.codex/agents/qa_reviewer.toml",
       "kind": "file"
     },
     {
-      "source": ".codex/agents/docs_researcher.toml",
+      "source": "package/codex-home/agents/docs_researcher.toml",
       "target": "~/.codex/agents/docs_researcher.toml",
       "kind": "file"
     },
     {
-      "source": ".codex/agents/context_keeper.toml",
+      "source": "package/codex-home/agents/context_keeper.toml",
       "target": "~/.codex/agents/context_keeper.toml",
       "kind": "file"
     },
     {
-      "source": ".codex/agents/workflow_steward.toml",
+      "source": "package/codex-home/agents/workflow_steward.toml",
       "target": "~/.codex/agents/workflow_steward.toml",
       "kind": "file"
     },

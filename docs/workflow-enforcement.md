@@ -8,6 +8,12 @@ The goal is simple:
 - keep the messages specific enough to fix fast
 - avoid pretending hooks exist or behave the same everywhere
 
+Use `python3 scripts/package_manager.py doctor` for repo workflow-kit health.
+
+That command validates repo-level workflow surfaces.
+
+It does not replace `preflight.sh` or `ship-check.sh` for a live task.
+
 ## Design Principles
 
 - hooks are helpful, not magical
@@ -65,10 +71,10 @@ The guard treats `Waiver ID: WF-...` as the shared waiver token across hooks, fa
 The guard checks the current active packet like this:
 
 1. If you pass `--task-id`, it uses `docs/execution/tasks/<task-id>/`.
-2. Otherwise, if the current branch is `codex/<task-id>` and that task packet exists, it uses that packet.
+2. Otherwise, if the current branch is `codex/<task-id>`, it uses `docs/execution/tasks/<task-id>/` even if that packet still needs to be created.
 3. Otherwise, it falls back to the top-level `docs/execution/` packet.
 
-That keeps the system compatible with both the lightweight top-level packet and task packets.
+That keeps task packets canonical for non-trivial work while preserving the top-level packet as a narrow compatibility fallback.
 
 ## Commands
 
@@ -184,13 +190,13 @@ So the hook path is a guardrail, not the whole workflow.
 
 ## Recommended Usage
 
-### Local non-trivial slice
+### Canonical non-trivial slice
 
 ```bash
-./scripts/workflow/preflight.sh
-./scripts/workflow/audit-workflow.sh
-./scripts/workflow/commit-check.sh
-./scripts/workflow/ship-check.sh
+./scripts/workflow/preflight.sh --task-id <task-id>
+./scripts/workflow/audit-workflow.sh --task-id <task-id>
+./scripts/workflow/commit-check.sh --task-id <task-id>
+./scripts/workflow/ship-check.sh --task-id <task-id>
 ```
 
 ### Worktree-backed task
@@ -200,6 +206,15 @@ So the hook path is a guardrail, not the whole workflow.
 ./scripts/workflow/audit-workflow.sh --task-id <task-id>
 ./scripts/workflow/commit-check.sh --task-id <task-id>
 ./scripts/workflow/ship-check.sh --task-id <task-id>
+```
+
+### Compatibility fallback on a non-task branch
+
+```bash
+./scripts/workflow/preflight.sh
+./scripts/workflow/audit-workflow.sh
+./scripts/workflow/commit-check.sh
+./scripts/workflow/ship-check.sh
 ```
 
 ### Mixed human plus automation

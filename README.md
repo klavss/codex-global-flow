@@ -5,10 +5,10 @@ Codex Global Flow is a small workflow package for Codex.
 It now has three practical paths:
 
 - the trusted repo path for this repo itself
-- the full global install compatibility bridge
+- the full install with a portable global base
 - the BotBrigade skill bundle on its own
 
-BotBrigade is the core workflow. The full package adds the always-on global guidance, helper-agent wiring, and managed install or uninstall flow around it.
+BotBrigade is the core workflow. The full package adds a portable global base for `~/.codex`, optional helper-agent fallback wiring, and managed install or uninstall flow around it.
 
 Workflow V2 uses one canonical tier model:
 
@@ -16,7 +16,7 @@ Workflow V2 uses one canonical tier model:
 - `T1`: the default for multi-file, behavior, or tooling changes
 - `T2`: workflow, install, config, architecture, migration, security, or high-blast-radius work
 
-Within this repo, the canonical task record now lives in tracked files under [`docs/execution/`](docs/execution/) and [`docs/adr/`](docs/adr/). Local `.botbrigade/` notes are scratch only.
+Within this repo, the canonical task record for non-trivial work lives in task packets under [`docs/execution/tasks/`](docs/execution/tasks/) plus ADRs under [`docs/adr/`](docs/adr/). Top-level [`docs/execution/`](docs/execution/) remains only as a compatibility fallback. Local `.botbrigade/` notes are scratch only.
 
 ## Preferred In This Repo
 
@@ -44,13 +44,63 @@ Use this quick rule when you are deciding where a Workflow V2 change belongs:
 | `.codex/agents/*.toml` | keep and author here | canonical helper-role definitions |
 | `.agents/skills/*` | keep and author here | canonical skill bundle |
 | `docs/codex-app-workflow.md` | keep and author here | detailed stage mapping, slash-command guidance, and migration notes |
+| `package/codex-home/AGENTS.md` | keep and author here | portable global `AGENTS.md` content for the full install |
+| `package/codex-home/agents/*.toml` | keep and author here | installer-owned portable helper files for the full install |
 | `package/install-spec.json` | keep | installer manifest for the full global bridge |
-| `package/codex-home/config.workflow.toml` | bridge temporarily | installer-owned global bridge fragment |
+| `package/codex-home/config.workflow.toml` | keep | installer-owned config fragment for the portable global base |
 | older helper names like `plan_critic`, `reviewer`, `pr_explorer`, and `test_designer` | deprecated | reinstall migrates managed bridge state to canonical Workflow V2 names |
 
 If you are unsure, default to the repo-scoped `.codex/` path and read [`package/codex-home/README.md`](package/codex-home/README.md) before changing the bridge.
 
-## Install
+## Two-Layer Model
+
+Use this boundary when you decide whether a change belongs in the full install or in the repo workflow kit:
+
+| Layer | Lives in | Use it for |
+| --- | --- | --- |
+| portable global base | `package/codex-home/` and installed `~/.codex/*` | reusable global defaults and helper fallback wiring that should make sense across repos |
+| repo workflow kit | root `AGENTS.md`, repo `.codex/`, `docs/execution/`, `scripts/workflow/`, `docs/adr/` | repo-specific workflow governance, trusted-clone behavior, tracked execution memory, and workflow rules |
+
+The full install should never export this repo's workflow packet paths or repo-only scripts into `~/.codex`.
+
+## Repo Kit Lifecycle
+
+Use these commands when you want to bootstrap or maintain the reusable Workflow V2 repo kit itself.
+
+This lifecycle is intentionally separate from task-packet setup.
+
+| Goal | Command | What it does not do |
+| --- | --- | --- |
+| bootstrap the repo workflow kit into a repo | `python3 scripts/package_manager.py init --repo /path/to/repo --source /path/to/codex-global-flow` | does not create a task packet |
+| validate that repo workflow setup | `python3 scripts/package_manager.py doctor --repo /path/to/repo` | does not replace `preflight.sh` for a live task |
+| refresh that repo workflow setup from a newer checkout | `python3 scripts/package_manager.py upgrade --repo /path/to/repo --source /path/to/codex-global-flow` | does not act like a user-global reinstall |
+
+For this repo itself, the usual command is:
+
+```bash
+python3 scripts/package_manager.py doctor
+```
+
+When you want to bootstrap another repo from this checkout:
+
+```bash
+python3 scripts/package_manager.py init --repo /path/to/target-repo --source "$(pwd)"
+```
+
+When that repo already has the workflow kit and you want to refresh it from a newer checkout:
+
+```bash
+python3 scripts/package_manager.py upgrade --repo /path/to/target-repo --source "$(pwd)"
+```
+
+Important:
+
+- `init` here means repo workflow bootstrap, not task-packet creation
+- task packets are still the canonical non-trivial path
+- per-task packet setup still uses `./scripts/workflow/init-task-packet.sh --task-id <task-id> ...`
+- live task enforcement still uses `./scripts/workflow/preflight.sh` and `./scripts/workflow/ship-check.sh`
+
+## Global Install Profiles
 
 ### Prerequisites
 
@@ -150,7 +200,7 @@ Re-run the installer from a newer checkout:
 ./scripts/install.sh --source "$(pwd)"
 ```
 
-That upgrade path now migrates older full installs from the legacy helper-name bridge to the canonical Workflow V2 helper names while keeping the existing backup and uninstall model.
+That upgrade path now migrates older full installs from both the legacy helper-name bridge and the newer repo-backed global bridge to the portable global base while keeping the existing backup and uninstall model.
 
 For BotBrigade-only:
 
@@ -162,7 +212,7 @@ For BotBrigade-only:
 
 Use the full global install when you want the whole system:
 
-- a compatibility bridge for global `AGENTS.md` and helper config
+- a portable global `AGENTS.md` baseline and helper fallback wiring
 - BotBrigade and companion skills
 - managed backups and uninstall support
 
@@ -258,10 +308,12 @@ The rule is simple:
 
 For `T1` and `T2` work, use tracked execution docs as the shared source of truth:
 
-- top-level packet in [`docs/execution/`](docs/execution/)
-  - compatibility local mode for one narrow non-trivial slice when no active branch task packet exists
 - task packets in [`docs/execution/tasks/`](docs/execution/tasks/)
-  - default active packet for `codex/<task-id>` branches and preferred for worktree-backed, handoff-heavy, automation-backed, or parallel non-trivial work
+  - canonical active packet for non-trivial work
+  - if the branch is `codex/<task-id>`, this packet is the active packet even before it is bootstrapped
+- top-level packet in [`docs/execution/`](docs/execution/)
+  - compatibility fallback only on non-task branches when no task packet is active
+  - not a peer mode for new branch-backed `T1` or `T2` work
 - `working-memory.md`
   - refresh whenever the gate, milestone, decisions, drift, blockers, waivers, or next steps change
 - `plan.md`
@@ -332,7 +384,7 @@ Recommended starting point:
 
 ## How It Works
 
-The workflow now has six main surfaces:
+The workflow now has seven main surfaces:
 
 1. `AGENTS.md`
    The repo policy and gate rules.
@@ -342,10 +394,12 @@ The workflow now has six main surfaces:
    The canonical BotBrigade skill bundle and companion aliases.
 4. `scripts/workflow/*`
    Repo-owned bootstrap, task-packet, validation, enforcement, and repo-test helpers for worktrees and handoff-safe execution.
-5. `.codex/hooks.json`
+5. `scripts/package_manager.py`
+   Repo workflow-kit lifecycle commands for `init`, `doctor`, and `upgrade`, plus the separate global install profiles.
+6. `.codex/hooks.json`
    The first-class hook path when the current Codex build supports hooks.
-6. `package/codex-home/*`
-   The temporary compatibility bridge used by the full global install path.
+7. `package/codex-home/*`
+   The installer-owned portable global base and compatibility bridge used by the full install path.
 
 On a real non-trivial task, the expected flow is:
 
@@ -383,7 +437,7 @@ The enforcement rules live in [`docs/workflow-enforcement.md`](docs/workflow-enf
 
 BotBrigade is the clearest demonstration of that workflow during development.
 
-The full global package is now best understood as a compatibility bridge. It gives BotBrigade the same baseline rules and helper-agent support every session, even before you explicitly invoke a skill, but the repo-scoped `.codex/` path is the preferred model for this repo.
+The full global package is now best understood as a portable global base plus a compatibility bridge. It gives BotBrigade the same reusable defaults and helper-agent support every session, even before you explicitly invoke a skill, but the repo-scoped `.codex/` path is the preferred model for this repo.
 
 If you are updating the bridge, use [`package/codex-home/README.md`](package/codex-home/README.md) first so the bridge stays narrow and does not become a second authoring surface.
 
@@ -416,6 +470,8 @@ Full global install compatibility bridge updates:
 - `~/.agents/skills/botbrigade/`
 - `~/.agents/skills/botbrigade-plan/`
 - `~/.agents/skills/botbrigade-review/`
+
+The full install now sources those `~/.codex` files from `package/codex-home/`. It does not install the repo root `AGENTS.md` or repo `.codex/agents/*.toml` into the user-global layer.
 
 The full install bridge now wires in the same canonical Workflow V2 helper names used by the repo-scoped `.codex/agents/*.toml` set:
 

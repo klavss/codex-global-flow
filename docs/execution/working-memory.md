@@ -44,7 +44,7 @@ Verified:
 | --- | --- | --- | --- |
 | Keep tracked execution docs under `docs/execution/` and ADRs under `docs/adr/` as the only canonical shared workflow memory. | Shared continuity must survive worktrees, handoff, interruption recovery, and review. | `accepted` | `docs/adr/ADR-0001-canonical-execution-artifacts.md` |
 | Keep `.botbrigade/` only as optional local scratch. | Ignored notes are useful for private thinking, but they are not durable enough for shared continuity. | `accepted` | `docs/adr/ADR-0001-canonical-execution-artifacts.md` |
-| Keep task packets as the default active packet on branch-backed non-trivial work. | The workflow guard already selects the branch task packet when it exists, so the docs and scripts should describe the same rule. | `accepted` | `docs/worktree-protocol.md` |
+| Keep task packets as the canonical active packet for new `T1` and `T2` work. | Deterministic packet selection is clearer than keeping the top-level packet as a second normal mode. | `accepted` | `docs/adr/ADR-0010-task-packets-are-the-canonical-non-trivial-packet.md` |
 | Convert root `CURRENT_WORK.md` and `BACKLOG.md` into compatibility shims, not active execution boards. | The repo cannot claim one canonical tracked model while keeping a second live active-board surface at the root. | `accepted` | `docs/adr/ADR-0001-canonical-execution-artifacts.md` |
 
 ## Drift And Replan
@@ -70,8 +70,8 @@ Pending:
 
 ## Next Steps
 
-1. Keep using task packets as the default active packet on branch-backed non-trivial work.
-2. Revisit the long-term fate of the top-level local packet only after more dogfooding.
+1. Keep using task packets as the canonical active packet for new `T1` and `T2` work.
+2. Treat the top-level packet only as a compatibility fallback on non-task branches.
 3. Use `workflow steward` if compatibility-path drift starts recurring again.
 
 ## Resume Here

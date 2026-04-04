@@ -30,12 +30,16 @@ This repo now treats the trusted-repo Codex path as the preferred way to run Wor
   - bootstrap, packet creation, validation, enforcement, and repo-test helpers
 - `package/install-spec.json`
   - installer manifest for the full global compatibility bridge
+- `package/codex-home/AGENTS.md`
+  - installer-owned portable global `AGENTS.md` content
+- `package/codex-home/agents/*.toml`
+  - installer-owned portable helper files for the full install
 - `package/codex-home/config.workflow.toml`
-  - installer-owned bridge fragment for the older full global path
+  - installer-owned bridge fragment for the portable global base
 - `package/codex-home/README.md`
   - bridge scope and migration note
 
-`package/codex-home/*` is still kept, but only as a temporary compatibility bridge for the older global install flow. It is not the source of truth for new workflow authoring.
+`package/codex-home/*` now owns the portable global base for the full install profile. It is still a compatibility bridge relative to the repo-first workflow, but it is not the source of truth for trusted-clone repo authoring.
 
 ## What Each Surface Owns
 
@@ -46,7 +50,7 @@ This repo now treats the trusted-repo Codex path as the preferred way to run Wor
 | `.codex/agents/*.toml` | narrow helper-role instructions and restrictions | broad repo policy or overlapping role definitions |
 | `docs/codex-app-workflow.md` | detailed stage mapping, slash-command guidance, migration notes, and human-plus-agent operating guidance | canonical role prompt text |
 | `.agents/skills/*` | BotBrigade workflow behavior and skill entry points | installer-bridge rules |
-| `package/install-spec.json` and `package/codex-home/*` | full-install compatibility bridge metadata and config fragment | new Workflow V2 authoring |
+| `package/install-spec.json` and `package/codex-home/*` | portable global-base files and full-install bridge metadata | trusted-clone repo governance or tracked execution rules |
 | `docs/execution/*` and `docs/adr/*` | tracked task memory and durable decisions | reusable role prompts |
 
 ## Preferred Setup In The Codex App
@@ -57,8 +61,9 @@ This repo now treats the trusted-repo Codex path as the preferred way to run Wor
 4. Choose `Local`, `Worktree`, or `Automation-on-Worktree` using the rules in [`worktree-protocol.md`](worktree-protocol.md).
 5. If the thread will stay on a worktree, use **Create branch here** and name it `codex/<task-id>` before broad implementation. Fresh Codex worktree threads start in detached HEAD by default.
 6. For `T1` and `T2`, refresh the active tracked execution packet before broad implementation starts:
-   - default to `docs/execution/tasks/<task-id>/` on `codex/<task-id>` branches and other branch-backed non-trivial work
-   - use top-level `docs/execution/*.md` only for one narrow local slice when no task packet is active
+   - use `docs/execution/tasks/<task-id>/` as the canonical active packet
+   - if the branch is `codex/<task-id>`, that task packet is the active packet even before it is bootstrapped
+   - treat top-level `docs/execution/*.md` only as a compatibility fallback on non-task branches when no task packet is active
 7. Run `./scripts/workflow/preflight.sh` before broad implementation starts. If hooks are supported, let them help, but do not rely on them as the only control path.
 8. If a research trigger fires, update `plan.md` and create or refresh `research-note.md` only when the findings materially change the slice.
 
@@ -70,11 +75,29 @@ Important:
 - keep one owner in the write lane even when read-only helpers are active
 - use the read-only helpers before changing the final workflow design for non-trivial workflow work
 
+## Repo Kit Lifecycle
+
+Use the repo workflow-kit lifecycle when the repo itself needs bootstrap, a health check, or a coherent refresh:
+
+```bash
+python3 scripts/package_manager.py init --repo /path/to/repo --source /path/to/codex-global-flow
+python3 scripts/package_manager.py doctor --repo /path/to/repo
+python3 scripts/package_manager.py upgrade --repo /path/to/repo --source /path/to/codex-global-flow
+```
+
+Keep the naming boundary explicit:
+
+- `init` here bootstraps repo workflow surfaces
+- `init` here does not create a task packet
+- `./scripts/workflow/init-task-packet.sh --task-id <task-id> ...` stays the per-task packet-init surface
+- `doctor` checks the repo workflow kit and does not replace `./scripts/workflow/preflight.sh`
+- `install` and `install --profile botbrigade-only` remain the user-global install paths
+
 ## Operational Modes
 
 | Mode | Best for | Canonical packet |
 | --- | --- | --- |
-| `Local` | `T0`, or one narrow `T1` slice in a clean checkout | top-level `docs/execution/*.md` is acceptable |
+| `Local` | `T0`, or a non-trivial slice you intentionally keep in the main checkout | `docs/execution/tasks/<task-id>/` for `T1` and `T2`; top-level fallback only for compatibility |
 | `Worktree` | `T1` or `T2` that needs isolation, handoff, or cleaner review | `docs/execution/tasks/<task-id>/` |
 | `Automation-on-Worktree` | background or repeated writing tasks | `docs/execution/tasks/<task-id>/` |
 
@@ -109,6 +132,8 @@ In this repo, use:
 ```bash
 ./scripts/workflow/setup-worktree.sh
 ```
+
+That bootstrap step checks repo workflow-kit surfaces only. It does not require this source repo's workflow tests to exist in the target repo.
 
 If you already know the task ID, you can combine the packet bootstrap and structural validation:
 
@@ -291,6 +316,8 @@ Recommended actions:
 - `Run Repo Tests`
   - `./scripts/workflow/run-repo-tests.sh`
 
+`Run Repo Tests` is optional in a freshly bootstrapped repo. The helper runs `tests/test_*.py` when that suite exists and otherwise reports a clean skip.
+
 ## Practical Notes
 
 - Keep one owner in the write lane.
@@ -309,13 +336,15 @@ Recommended actions:
 | `.codex/agents/*.toml` | keep and author here | canonical Workflow V2 helper-role definitions |
 | `.agents/skills/*` | keep and author here | canonical skill source |
 | `package/install-spec.json` | keep | installer manifest for the full global bridge |
-| `package/codex-home/config.workflow.toml` | bridge temporarily | installer-owned fragment, not the authoring source of truth |
+| `package/codex-home/AGENTS.md` | keep and author here | portable global guidance for the full install |
+| `package/codex-home/agents/*.toml` | keep and author here | installer-owned portable helper files |
+| `package/codex-home/config.workflow.toml` | keep | installer-owned fragment that merges the portable helper registry into `~/.codex/config.toml` |
 | legacy helper names such as `plan_critic`, `reviewer`, `pr_explorer`, and `test_designer` | deprecated | reinstall migrates managed bridge state to the canonical Workflow V2 names |
 
 Bridge guidance:
 
 - the repo-local `.codex/` surface stays the source of truth for new workflow authoring
-- the bridge exists for current global-install users who still want managed global defaults
+- the portable global base exists for current full-install users who still want managed global defaults
 - bridge notes live in `package/codex-home/README.md` so the bridge can stay documented without taking over repo policy docs
 
 ## Mixed Human Plus Agent Collaboration

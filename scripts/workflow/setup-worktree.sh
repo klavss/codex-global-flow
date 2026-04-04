@@ -90,7 +90,6 @@ workflow_require_file "$repo_root/docs/execution/templates/backlog.md"
 workflow_require_file "$repo_root/docs/execution/templates/release-rollout-note.md"
 workflow_require_file "$repo_root/scripts/workflow/init-task-packet.sh"
 workflow_require_file "$repo_root/scripts/workflow/validate-worktree.sh"
-workflow_require_file "$repo_root/tests/test_workflow_integrity.py"
 
 if ! command -v git >/dev/null 2>&1; then
   echo "git is required." >&2
@@ -148,13 +147,13 @@ if [[ -z "$task_id" ]]; then
   echo "   ./scripts/workflow/init-task-packet.sh --task-id <task-id> --tier $tier --mode $mode"
   echo "3. Validate the packet:"
   echo "   ./scripts/workflow/validate-worktree.sh --task-id <task-id>"
-  echo "4. Run the repo test suite when the slice is ready:"
+  echo "4. Optional: run the repo test helper when this repo has a tests/ unittest suite:"
   echo "   ./scripts/workflow/run-repo-tests.sh"
 else
   echo "1. Refresh docs/execution/tasks/$task_id/working-memory.md and plan.md"
   echo "2. Run the strict workflow preflight:"
   echo "   ./scripts/workflow/preflight.sh --task-id $task_id"
-  echo "3. Run the repo test suite when the slice is ready:"
+  echo "3. Optional: run the repo test helper when this repo has a tests/ unittest suite:"
   echo "   ./scripts/workflow/run-repo-tests.sh"
 fi
 echo

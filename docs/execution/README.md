@@ -33,14 +33,24 @@ Use them whenever work needs handoff, interruption recovery, worktree continuity
 
 ADRs live under [`../adr/`](../adr/).
 
+## Repo Lifecycle Versus Task Lifecycle
+
+The repo workflow kit lifecycle is separate from task-packet lifecycle.
+
+- Use `python3 scripts/package_manager.py init` to bootstrap repo workflow surfaces.
+- Use `python3 scripts/package_manager.py doctor` to check repo workflow health.
+- Use `python3 scripts/package_manager.py upgrade` to refresh repo workflow surfaces from a newer checkout.
+- Use `./scripts/workflow/init-task-packet.sh --task-id <task-id> ...` when you are starting a real task packet.
+
 ## Active Packet Selection
 
 Use one active packet per non-trivial task:
 
 - `docs/execution/tasks/<task-id>/`
-  - default for `codex/<task-id>` branches and preferred for worktree-backed, handoff-heavy, automation-backed, or parallel non-trivial work
+  - canonical active packet for `T1` and `T2`
+  - if the current branch is `codex/<task-id>`, this packet is the active packet even before it is bootstrapped
 - `docs/execution/*.md`
-  - compatibility local mode for one narrow non-trivial slice when no active task packet exists
+  - compatibility fallback only on non-task branches when no active task packet exists
 
 Root `CURRENT_WORK.md` and root `BACKLOG.md` are compatibility pointers only. Do not put active task state there.
 
@@ -55,7 +65,7 @@ Keep the workflow lightweight.
 
 ### T1 tasks
 
-Create or refresh:
+Create or refresh these in the active task packet:
 
 - `working-memory.md`
 - `plan.md`
@@ -70,7 +80,7 @@ Also create or refresh when needed:
 
 ### T2 tasks
 
-Everything from `T1` applies, plus:
+Everything from `T1` applies in the active task packet, plus:
 
 - `review-report.md` is mandatory
 - an ADR is mandatory for architecture, dependency, control-surface, migration, workflow-contract, or helper-topology decisions

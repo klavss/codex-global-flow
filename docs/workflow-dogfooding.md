@@ -19,13 +19,13 @@ Executed on `2026-04-03` through the workflow guard and integrity suite.
 | Scenario | Evidence | Result |
 | --- | --- | --- |
 | `T0` trivial task | `WorkflowEnforcementTests.test_preflight_is_light_for_t0_without_packet` | `passed` |
-| `T1` normal multi-file task | `WorkflowEnforcementTests.test_preflight_uses_top_level_packet_when_branch_task_packet_does_not_exist` and `test_commit_warns_for_t1_behavior_change_without_test_report` | `passed` |
+| `T1` normal multi-file task | `WorkflowEnforcementTests.test_preflight_requires_task_packet_on_codex_branch`, `test_preflight_uses_top_level_packet_as_compatibility_fallback_off_task_branch`, and `test_commit_warns_for_t1_behavior_change_without_test_report` | `passed` |
 | `T2` architecture-sensitive task | `WorkflowEnforcementTests.test_commit_blocks_for_t2_control_surface_change_without_adr`, `test_ship_blocks_when_t2_closeout_artifacts_are_missing`, and `test_ship_passes_for_complete_t2_packet` | `passed` |
 
 ## What The Simulations Confirmed
 
 - `T0` can stay lightweight without a forced tracked packet.
-- `T1` still expects a resumable packet and evidence before closeout.
+- `T1` still expects a resumable packet and evidence before closeout, with task packets as the canonical path.
 - `T2` still blocks when ADR, review, test, or release hygiene is missing.
 - A complete `T2` packet can pass the final ship gate cleanly.
 

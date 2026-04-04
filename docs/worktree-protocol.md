@@ -17,6 +17,13 @@ This repo adds a simple operating rule on top:
 - bootstrap each worktree the same way
 - make handoff survive even when `.botbrigade/` scratch is lost
 
+Repo workflow-kit lifecycle is a separate surface:
+
+- use `python3 scripts/package_manager.py init` when the repo workflow kit itself still needs bootstrap
+- use `python3 scripts/package_manager.py doctor` when you want a repo-level health check
+- use `python3 scripts/package_manager.py upgrade` when you are refreshing repo workflow surfaces from a newer checkout
+- use `./scripts/workflow/init-task-packet.sh --task-id <task-id> ...` when you are starting a specific task packet
+
 ## Choose The Right Mode
 
 | Mode | Use it when | Avoid it when |
@@ -72,7 +79,7 @@ The Codex app supports local-environment setup scripts for new worktrees. In thi
 
 That script is intentionally safe and lightweight. It:
 
-- checks the repo bootstrap requirements
+- checks the repo workflow-kit bootstrap requirements without assuming repo-specific tests
 - ensures the tracked task-packet folder exists
 - can also bootstrap and validate a named task packet once you know the task ID
 - tells you the next commands to run
@@ -118,7 +125,7 @@ All of these must be true before broad implementation starts:
 
 ## Canonical Memory Across Worktrees
 
-For worktree-backed or parallel non-trivial tasks, the canonical shared task memory is the task packet:
+For `T1` and `T2`, the canonical shared task memory is the task packet:
 
 - `docs/execution/tasks/<task-id>/working-memory.md`
 - `docs/execution/tasks/<task-id>/plan.md`
@@ -127,7 +134,7 @@ For worktree-backed or parallel non-trivial tasks, the canonical shared task mem
 - `docs/execution/tasks/<task-id>/backlog.md`
 - `docs/execution/tasks/<task-id>/release-rollout-note.md`
 
-Use the top-level `docs/execution/*.md` packet only when there is one active local non-trivial slice and no active branch task packet.
+Use the top-level `docs/execution/*.md` packet only as a compatibility fallback on non-task branches when no task packet is active.
 
 `.botbrigade/` remains optional scratch only. The bootstrap scripts do not create it.
 
@@ -204,11 +211,13 @@ If the Codex app local environment is unavailable or incomplete:
 4. Run the validation script manually.
 5. If the worktree still cannot run because it depends on local-only or ignored files, hand the thread off to `Local` instead of inventing hidden setup.
 
-If worktrees themselves are unavailable, stay in `Local` mode, keep one owner, and still create a task packet for `T1` or `T2` when handoff or interruption is likely. Use the top-level packet only when no task packet is active.
+If worktrees themselves are unavailable, stay in `Local` mode, keep one owner, and still create a task packet for `T1` or `T2`. Use the top-level packet only as a compatibility fallback when no task packet is active.
 
 ## Validation Commands
 
-Use these commands during bootstrap and closeout:
+Use these commands during bootstrap and closeout.
+
+`./scripts/workflow/run-repo-tests.sh` is optional for freshly bootstrapped repos. It runs the repo's `tests/test_*.py` unittest suite when that surface exists, and reports a clean skip when the repo does not have a `tests/` directory yet.
 
 ```bash
 ./scripts/workflow/setup-worktree.sh
@@ -248,6 +257,8 @@ Recommended actions to add in the app:
   - `./scripts/workflow/ship-check.sh --task-id <task-id>`
 - `Run Repo Tests`
   - `./scripts/workflow/run-repo-tests.sh`
+
+The `Run Repo Tests` action is safe to keep even in a freshly bootstrapped repo because the helper now skips cleanly until a repo-local unittest surface exists.
 
 ## Mixed Local And Background Automation
 

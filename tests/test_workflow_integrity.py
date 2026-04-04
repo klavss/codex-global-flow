@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+import importlib.util
 import json
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import tomllib
 import unittest
@@ -19,6 +21,16 @@ class WorkflowIntegrityTests(unittest.TestCase):
 
     def read_toml(self, relative_path: str) -> dict:
         return tomllib.loads(self.read_text(relative_path))
+
+    def load_workflow_guard(self):
+        module_path = self.root / "scripts" / "workflow" / "workflow_guard.py"
+        spec = importlib.util.spec_from_file_location("workflow_guard_for_tests", module_path)
+        self.assertIsNotNone(spec)
+        self.assertIsNotNone(spec.loader)
+        module = importlib.util.module_from_spec(spec)
+        sys.modules[spec.name] = module
+        spec.loader.exec_module(module)
+        return module
 
     def copy_file(self, source_relative: str, dest_root: Path, dest_relative: str | None = None) -> None:
         source = self.root / source_relative
@@ -57,6 +69,8 @@ class WorkflowIntegrityTests(unittest.TestCase):
             "docs/adr/ADR-0005-progressive-enforcement-hooks-and-fallbacks.md",
             "docs/adr/ADR-0006-research-retro-and-automation-audits.md",
             "docs/adr/ADR-0008-install-bridge-helper-topology-and-manifest-migration.md",
+            "docs/adr/ADR-0009-portable-global-base-and-repo-workflow-boundary.md",
+            "docs/adr/ADR-0010-task-packets-are-the-canonical-non-trivial-packet.md",
             "docs/codex-app-workflow.md",
             ".codex/config.toml",
             ".codex/hooks.json",
@@ -81,6 +95,17 @@ class WorkflowIntegrityTests(unittest.TestCase):
             "scripts/workflow/commit-check.sh",
             "scripts/workflow/ship-check.sh",
             "scripts/workflow/run-repo-tests.sh",
+            "package/codex-home/AGENTS.md",
+            "package/codex-home/config.workflow.toml",
+            "package/codex-home/agents/planner.toml",
+            "package/codex-home/agents/clean_slate_reviewer.toml",
+            "package/codex-home/agents/architecture_reviewer.toml",
+            "package/codex-home/agents/implementation_worker.toml",
+            "package/codex-home/agents/code_reviewer.toml",
+            "package/codex-home/agents/qa_reviewer.toml",
+            "package/codex-home/agents/docs_researcher.toml",
+            "package/codex-home/agents/context_keeper.toml",
+            "package/codex-home/agents/workflow_steward.toml",
             "package/codex-home/README.md",
         ]
         for relative_path in required_files:
@@ -89,9 +114,15 @@ class WorkflowIntegrityTests(unittest.TestCase):
 
     def test_root_agents_and_install_bridge_share_the_repo_first_contract(self) -> None:
         root_agents = self.read_text("AGENTS.md")
+        global_agents = self.read_text("package/codex-home/AGENTS.md")
         install_spec = json.loads(self.read_text("package/install-spec.json"))
+        managed_codex_sources = [
+            link["source"]
+            for link in install_spec["managed_links"]
+            if link["target"].startswith("~/.codex/")
+        ]
 
-        self.assertEqual(install_spec["managed_links"][0]["source"], "AGENTS.md")
+        self.assertEqual(install_spec["managed_links"][0]["source"], "package/codex-home/AGENTS.md")
         self.assertIn("docs/execution/working-memory.md", root_agents)
         self.assertIn("docs/execution/plan.md", root_agents)
         self.assertIn("docs/execution/research-note.md", root_agents)
@@ -107,9 +138,20 @@ class WorkflowIntegrityTests(unittest.TestCase):
         self.assertIn("detailed stage-to-agent mapping", root_agents)
         self.assertIn(".agents/skills/*", root_agents)
         self.assertIn("compatibility bridge", root_agents)
-        self.assertIn("top-level `docs/execution/*.md` only for one narrow local non-trivial slice", root_agents)
+        self.assertIn("canonical active packet for `T1` and `T2`", root_agents)
+        self.assertIn("compatibility fallback on non-task branches when no task packet is active", root_agents)
+        self.assertIn("if the current branch is `codex/<task-id>`, that task packet is the active packet even before it is bootstrapped", root_agents)
         self.assertIn("do not put active task state there", root_agents)
         self.assertNotIn("CURRENT_WORK.md as the active temporary board", root_agents)
+        self.assertIn("portable global guidance only", global_agents.lower())
+        self.assertIn("repo adds its own instructions", global_agents)
+        self.assertIn("$botbrigade", global_agents)
+        self.assertNotIn("docs/execution/", global_agents)
+        self.assertNotIn("scripts/workflow/", global_agents)
+        self.assertNotIn("codex/<task-id>", global_agents)
+        self.assertNotIn(".codex/hooks.json", global_agents)
+        self.assertNotIn("AGENTS.md", managed_codex_sources)
+        self.assertNotIn(".codex/agents/planner.toml", managed_codex_sources)
 
     def test_repo_scoped_codex_config_registers_expected_agents_and_skills(self) -> None:
         config_text = self.read_text(".codex/config.toml")
@@ -185,6 +227,33 @@ class WorkflowIntegrityTests(unittest.TestCase):
         docs_researcher = self.read_toml(".codex/agents/docs_researcher.toml")
         self.assertEqual(docs_researcher["web_search"], "live")
         self.assertIn("official OpenAI docs", docs_researcher["developer_instructions"])
+
+    def test_packaged_portable_agents_match_repo_contract_without_repo_only_leakage(self) -> None:
+        repo_agents_dir = self.root / ".codex" / "agents"
+        packaged_agents_dir = self.root / "package" / "codex-home" / "agents"
+        repo_agent_names = sorted(path.name for path in repo_agents_dir.glob("*.toml"))
+        packaged_agent_names = sorted(path.name for path in packaged_agents_dir.glob("*.toml"))
+        repo_only_markers = [
+            "docs/execution/",
+            "scripts/workflow/",
+            "docs/adr/",
+            "docs/worktree-protocol.md",
+            ".codex/config.toml",
+            "codex/<task-id>",
+        ]
+
+        self.assertEqual(packaged_agent_names, repo_agent_names)
+
+        for agent_name in repo_agent_names:
+            packaged_relative = f"package/codex-home/agents/{agent_name}"
+            with self.subTest(agent=agent_name):
+                self.assertEqual(
+                    self.read_toml(packaged_relative),
+                    self.read_toml(f".codex/agents/{agent_name}"),
+                )
+                packaged_text = self.read_text(packaged_relative)
+                for marker in repo_only_markers:
+                    self.assertNotIn(marker, packaged_text)
 
     def test_botbrigade_skill_and_codex_mapping_use_repo_scoped_agents(self) -> None:
         skill_text = self.read_text(".agents/skills/botbrigade/SKILL.md")
@@ -325,6 +394,7 @@ class WorkflowIntegrityTests(unittest.TestCase):
     def test_worktree_protocol_and_scripts_support_bootstrap_and_handoff(self) -> None:
         worktree_doc = self.read_text("docs/worktree-protocol.md")
         codex_readme = self.read_text(".codex/README.md")
+        codex_app_doc = self.read_text("docs/codex-app-workflow.md")
         tasks_readme = self.read_text("docs/execution/tasks/README.md")
 
         for snippet in [
@@ -353,7 +423,11 @@ class WorkflowIntegrityTests(unittest.TestCase):
         self.assertIn("./scripts/workflow/setup-worktree.sh --task-id <task-id> --tier T1 --mode worktree --validate", tasks_readme)
         self.assertIn("./scripts/workflow/preflight.sh --task-id <task-id>", tasks_readme)
         self.assertIn("does not create `.botbrigade/`", codex_readme)
-        self.assertIn("default active packet on `codex/<task-id>` branches", tasks_readme)
+        self.assertIn("workflow guard treats as canonical on `codex/<task-id>` branches", tasks_readme)
+        self.assertIn("without assuming repo-specific tests", worktree_doc)
+        self.assertIn("reports a clean skip", worktree_doc)
+        self.assertIn("does not require this source repo's workflow tests", codex_app_doc)
+        self.assertIn("reports a clean skip", codex_app_doc)
 
         for relative_path in [
             "scripts/workflow/setup-worktree.sh",
@@ -375,6 +449,120 @@ class WorkflowIntegrityTests(unittest.TestCase):
                 )
                 self.assertIn("Usage:", result.stdout)
 
+    def test_repo_lifecycle_docs_keep_repo_bootstrap_separate_from_task_packets_and_global_install(self) -> None:
+        readme_text = self.read_text("README.md")
+        agents_text = self.read_text("AGENTS.md")
+        codex_readme = self.read_text(".codex/README.md")
+        codex_app_doc = self.read_text("docs/codex-app-workflow.md")
+        execution_readme = self.read_text("docs/execution/README.md")
+        tasks_readme = self.read_text("docs/execution/tasks/README.md")
+        worktree_doc = self.read_text("docs/worktree-protocol.md")
+        enforcement_text = self.read_text("docs/workflow-enforcement.md")
+        bridge_readme = self.read_text("package/codex-home/README.md")
+
+        self.assertIn("Repo Kit Lifecycle", readme_text)
+        self.assertIn("python3 scripts/package_manager.py init", readme_text)
+        self.assertIn("python3 scripts/package_manager.py doctor", readme_text)
+        self.assertIn("python3 scripts/package_manager.py upgrade", readme_text)
+        self.assertIn("./scripts/workflow/init-task-packet.sh", readme_text)
+        self.assertIn("Global Install Profiles", readme_text)
+
+        self.assertIn("scripts/package_manager.py init|doctor|upgrade", agents_text)
+        self.assertIn("./scripts/workflow/init-task-packet.sh", agents_text)
+        self.assertIn("install --profile botbrigade-only", agents_text)
+
+        self.assertIn("python3 scripts/package_manager.py doctor", codex_readme)
+        self.assertIn("does not create a task packet", codex_readme)
+        self.assertIn("./scripts/workflow/init-task-packet.sh", codex_readme)
+        self.assertIn("trusted repo", codex_readme)
+
+        self.assertIn("python3 scripts/package_manager.py init", codex_app_doc)
+        self.assertIn("python3 scripts/package_manager.py doctor", codex_app_doc)
+        self.assertIn("python3 scripts/package_manager.py upgrade", codex_app_doc)
+        self.assertIn("install --profile botbrigade-only", codex_app_doc)
+        self.assertIn("./scripts/workflow/init-task-packet.sh", codex_app_doc)
+
+        self.assertIn("python3 scripts/package_manager.py init", execution_readme)
+        self.assertIn("./scripts/workflow/init-task-packet.sh", execution_readme)
+        self.assertIn("canonical active packet for `T1` and `T2`", execution_readme)
+
+        self.assertIn("repo workflow kit lifecycle is separate", tasks_readme)
+        self.assertIn("python3 scripts/package_manager.py doctor", tasks_readme)
+        self.assertIn("./scripts/workflow/init-task-packet.sh", tasks_readme)
+
+        self.assertIn("python3 scripts/package_manager.py init", worktree_doc)
+        self.assertIn("python3 scripts/package_manager.py upgrade", worktree_doc)
+        self.assertIn("./scripts/workflow/init-task-packet.sh", worktree_doc)
+
+        self.assertIn("python3 scripts/package_manager.py doctor", enforcement_text)
+        self.assertIn("does not replace `preflight.sh`", enforcement_text)
+
+        self.assertIn("python3 scripts/package_manager.py install", bridge_readme)
+        self.assertIn("python3 scripts/package_manager.py init|doctor|upgrade", bridge_readme)
+        self.assertIn("repo workflow kit", bridge_readme)
+
+    def test_branch_task_packet_takes_precedence_over_top_level_fallback(self) -> None:
+        workflow_guard = self.load_workflow_guard()
+
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            repo_root = Path(tmp_dir)
+            subprocess.run(["git", "init", "-q", str(repo_root)], check=True, capture_output=True, text=True)
+            subprocess.run(
+                ["git", "-C", str(repo_root), "checkout", "-b", "codex/demo-task"],
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+
+            top_level_packet = repo_root / "docs" / "execution"
+            branch_packet = top_level_packet / "tasks" / "demo-task"
+            top_level_packet.mkdir(parents=True, exist_ok=True)
+            branch_packet.mkdir(parents=True, exist_ok=True)
+
+            (top_level_packet / "working-memory.md").write_text(
+                "- Tier: `T2`\n- Current gate: `Gate 6 - Merge And Completion`\n",
+                encoding="utf-8",
+            )
+            (branch_packet / "working-memory.md").write_text(
+                "- Tier: `T1`\n- Current gate: `Gate 4 - Execute Slice`\n",
+                encoding="utf-8",
+            )
+
+            context = workflow_guard.build_context(repo_root, task_id=None, explicit_tier=None)
+
+            self.assertEqual(context.task_id, "demo-task")
+            self.assertEqual(context.packet_dir, branch_packet)
+            self.assertEqual(context.packet_rel, "docs/execution/tasks/demo-task")
+            self.assertEqual(context.tier, "T1")
+            self.assertEqual(context.current_gate, "Gate 4 - Execute Slice")
+
+    def test_codex_branch_selects_task_packet_even_before_packet_exists(self) -> None:
+        workflow_guard = self.load_workflow_guard()
+
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            repo_root = Path(tmp_dir)
+            subprocess.run(["git", "init", "-q", str(repo_root)], check=True, capture_output=True, text=True)
+            subprocess.run(
+                ["git", "-C", str(repo_root), "checkout", "-b", "codex/demo-task"],
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+
+            top_level_packet = repo_root / "docs" / "execution"
+            top_level_packet.mkdir(parents=True, exist_ok=True)
+            (top_level_packet / "working-memory.md").write_text(
+                "- Tier: `T2`\n- Current gate: `Gate 6 - Merge And Completion`\n",
+                encoding="utf-8",
+            )
+
+            context = workflow_guard.build_context(repo_root, task_id=None, explicit_tier=None)
+
+            self.assertEqual(context.task_id, "demo-task")
+            self.assertEqual(context.packet_dir, repo_root / "docs" / "execution" / "tasks" / "demo-task")
+            self.assertEqual(context.packet_rel, "docs/execution/tasks/demo-task")
+            self.assertFalse(context.packet_dir.exists())
+
     def test_setup_worktree_bootstraps_tracked_packet_root_without_botbrigade(self) -> None:
         with tempfile.TemporaryDirectory() as tmp_dir:
             repo_root = Path(tmp_dir)
@@ -393,7 +581,6 @@ class WorkflowIntegrityTests(unittest.TestCase):
                 "docs/execution/templates/test-report.md",
                 "docs/execution/templates/backlog.md",
                 "docs/execution/templates/release-rollout-note.md",
-                "tests/test_workflow_integrity.py",
             ]:
                 self.copy_file(relative_path, repo_root)
 
@@ -428,7 +615,6 @@ class WorkflowIntegrityTests(unittest.TestCase):
                 "docs/execution/templates/test-report.md",
                 "docs/execution/templates/backlog.md",
                 "docs/execution/templates/release-rollout-note.md",
-                "tests/test_workflow_integrity.py",
             ]:
                 self.copy_file(relative_path, repo_root)
 
@@ -671,6 +857,8 @@ class WorkflowIntegrityTests(unittest.TestCase):
         self.assertIn("scripts/workflow/setup-worktree.sh", readme_text)
         self.assertIn("scripts/workflow/preflight.sh", readme_text)
         self.assertIn("compatibility bridge", readme_text)
+        self.assertIn("Two-Layer Model", readme_text)
+        self.assertIn("portable global base", readme_text.lower())
         self.assertIn("package/codex-home/README.md", readme_text)
         self.assertIn(".codex/config.toml", readme_text)
         self.assertIn(".codex/hooks.json", readme_text)
@@ -698,8 +886,9 @@ class WorkflowIntegrityTests(unittest.TestCase):
         self.assertIn(".codex/hooks.json", enforcement_text)
         self.assertIn("Waiver ID: WF-", enforcement_text)
         self.assertIn("compatibility bridge", bridge_readme.lower())
-        self.assertIn("not the source of truth", bridge_readme)
-        self.assertIn("bridge temporarily", bridge_readme)
+        self.assertIn("portable global base", bridge_readme.lower())
+        self.assertIn("repo workflow kit", bridge_readme)
+        self.assertIn("Fresh full installs now source managed `~/.codex` files from this folder", bridge_readme)
         self.assertIn("Legacy helper names", bridge_readme)
 
     def test_automation_recipes_stay_aligned_with_workflow_contract(self) -> None:
@@ -786,7 +975,8 @@ class WorkflowIntegrityTests(unittest.TestCase):
 
         for test_name in [
             "test_preflight_is_light_for_t0_without_packet",
-            "test_preflight_uses_top_level_packet_when_branch_task_packet_does_not_exist",
+            "test_preflight_requires_task_packet_on_codex_branch",
+            "test_preflight_uses_top_level_packet_as_compatibility_fallback_off_task_branch",
             "test_commit_warns_for_t1_behavior_change_without_test_report",
             "test_commit_blocks_for_t2_control_surface_change_without_adr",
             "test_ship_blocks_when_t2_closeout_artifacts_are_missing",
@@ -824,6 +1014,9 @@ class WorkflowIntegrityTests(unittest.TestCase):
         config_text = self.read_text("package/codex-home/config.workflow.toml")
         install_spec = json.loads(self.read_text("package/install-spec.json"))
         bridge_readme = self.read_text("package/codex-home/README.md")
+        managed_links = {
+            link["target"]: link["source"] for link in install_spec["managed_links"] if link["target"].startswith("~/.codex/")
+        }
 
         self.assertIn("[agents.planner]", config_text)
         self.assertIn("[agents.clean_slate_reviewer]", config_text)
@@ -849,9 +1042,20 @@ class WorkflowIntegrityTests(unittest.TestCase):
         self.assertNotIn("agents.test_designer", managed_tables)
         self.assertNotIn("agents.pr_explorer", managed_tables)
         self.assertNotIn("mcp_servers.sentry", managed_tables)
+        self.assertEqual(managed_links["~/.codex/AGENTS.md"], "package/codex-home/AGENTS.md")
+        self.assertEqual(managed_links["~/.codex/agents/planner.toml"], "package/codex-home/agents/planner.toml")
+        self.assertEqual(
+            managed_links["~/.codex/agents/clean_slate_reviewer.toml"],
+            "package/codex-home/agents/clean_slate_reviewer.toml",
+        )
+        self.assertEqual(
+            managed_links["~/.codex/agents/architecture_reviewer.toml"],
+            "package/codex-home/agents/architecture_reviewer.toml",
+        )
+        self.assertNotIn(".codex/agents/planner.toml", managed_links.values())
         self.assertIn("compatibility bridge", bridge_readme.lower())
-        self.assertIn("canonical", bridge_readme.lower())
-        self.assertIn("bridge temporarily", bridge_readme.lower())
+        self.assertIn("portable global base", bridge_readme.lower())
+        self.assertIn("repo workflow kit", bridge_readme)
 
 
 if __name__ == "__main__":
