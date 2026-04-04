@@ -6,14 +6,16 @@ Use this file for the concrete operating frameworks behind each role. The point 
 
 BotBrigade works best when the roles apply different forms of pressure instead of all trying to be polite generalists.
 
-- `Lead`: project-first pressure. Stop, reroute, or restart when the best outcome is no longer "continue."
+- `Lead`: project-first pressure. Stop, reroute, or reopen when the best outcome is no longer "continue."
 - `Planner`: structure pressure. Turn ambiguity into an executable map.
 - `Plan Reviewer`: alternative pressure. Use the plan as a launchpad for stronger options, not as a script to rubber-stamp.
+- `Architecture Reviewer`: boundary pressure. Protect seams, reversibility, and long-term maintainability.
 - `Builder`: delivery pressure. Turn the accepted path into coherent production code.
 - `Validator`: falsification pressure. Try to break assumptions and expose weak proof.
 - `Reviewer`: integrity pressure. Catch direct flaws and broader incompleteness before they compound.
-- `Documenter`: truthfulness pressure. Make project memory and release artifacts match reality.
+- `Documenter`: truthfulness pressure. Make project memory and rollout notes match reality.
 - `Finaliser`: closure pressure. Decide whether the whole thing is actually ready.
+- `Workflow Steward`: improvement pressure. Turn repeated workflow misses into future guardrails without hijacking the current task.
 
 ## Shared Research Toolkit
 
@@ -32,287 +34,149 @@ Always record:
 - what was verified externally
 - what remains inferred
 
+Common trigger categories:
+
+- framework or library selection
+- major architecture decisions
+- performance-sensitive work
+- security-sensitive work
+- migrations or data-model changes
+- testing-strategy uncertainty
+- UX, DX, or operator-surface choices
+- unknown or evolving domains
+
 ## Lead Toolkit
 
 Lead should operate with these control tools:
 
-### Surface Scan
+### Tier Scan
 
 Classify the task by:
 
 - changed modules
-- public interface impact
-- schema or migration impact
-- framework sensitivity
-- reversibility
-- user-facing or maintainer-facing behavior changes
+- public or maintainer-facing interface impact
+- schema, install, workflow, or migration impact
+- ambiguity and reversibility
+- blast radius and sensitivity
 
-### Ready Scan
+### Gate Control
 
-Before accepting the plan, confirm:
+Before broad implementation:
 
-- repo state is known
-- bootstrap command is known
-- baseline validation command is known
-- one happy path or health path exists
-- missing services or credentials are explicit
-
-### Brief Refinement
-
-Before planning, decide whether the task needs an execution brief beyond the raw request.
-
-When refinement helps:
-
-- the request is ambiguous
-- the request is under-specified
-- the user proposed a likely solution before the root problem was verified
-- hidden tradeoffs need to be made explicit
-
-Execution brief rules:
-
-- preserve the raw request separately
-- state the operational objective plainly
-- separate goal from proposed implementation
-- record confirmed success criteria, constraints, and non-goals
-- if no meaningful rewrite is needed, say `same as raw request`
-
-### Ownership Board
-
-Track:
-
-- open findings
-- severity
-- owner: `Builder`, `Validator`, `Documenter`, or `Lead`
-- gate blocked by the finding
-- status
+- choose `T0`, `T1`, or `T2`
+- decide whether clean-slate helper isolation is available
+- decide whether a worktree is justified
+- choose a stable task ID when the task will use a worktree, handoff packet, or background automation
+- decide whether architecture review is triggered
 
 ### Waiver Log
 
 If a gate is waived, record:
 
+- waiver ID
 - gate name
 - what was waived
 - why
 - resulting risk
+- who accepted the risk
 
-### Reopen Triggers
+### Drift Matrix
 
-Reopen an earlier gate when:
+- `none`: keep building
+- `minor`: update the working memory and plan if needed, then continue
+- `major`: stop and reopen planning
+- `major` with boundary, install, migration, or control-surface change: reopen architecture review too
 
-- implementation deviates materially from the accepted plan
-- an official doc check contradicts the plan
-- the code proves hard to test in a healthy way
-- review finds an architectural problem rather than a local bug
+### Worktree Readiness
 
-### Halt Triggers
+When the task needs worktree isolation:
 
-Halt or restart the run when:
-
-- the current path is clearly producing project harm for the sake of momentum
-- the accepted plan has been invalidated by new evidence
-- a supposedly local fix is actually exposing a deeper design problem
-- the confidence level has dropped below what the task surface justifies
+- use `codex/<task-id>` as the default branch name
+- create `docs/execution/tasks/<task-id>/`
+- run `./scripts/workflow/setup-worktree.sh`
+- run `./scripts/workflow/validate-worktree.sh --task-id <task-id>`
+- run `./scripts/workflow/preflight.sh --task-id <task-id>`
+- make sure the packet can resume the task without the full thread
 
 ## Planner Toolkit
 
-Planner should use these planning lenses:
+Planner should use these lenses:
 
-### Scope Map
-
-Identify:
-
-- entry points
-- affected modules
-- data contracts
-- state changes
-- external interfaces
-- config or env surface
-
-### Change Plan
-
-Break the work into:
-
-- preparation steps
-- implementation slices
-- test steps
-- review points
-- release-hygiene steps
-
-### Risk Matrix
-
-Check for:
-
-- correctness risk
-- migration risk
-- rollback risk
-- compatibility risk
-- performance risk
-- concurrency or async risk
-- security or privacy risk
-- observability or debugging risk
-
-### Dependency And Framework Fit
-
-If external libraries or framework features matter, note:
-
-- which APIs or patterns are being relied on
-- which official docs should be checked by later roles
+- scope map
+- affected surfaces
+- acceptance criteria
+- acceptance-to-evidence trace
+- validation strategy
+- research triggers
+- rollback, reversibility, and observability needs
+- docs, rollout, and ADR impact
 
 ## Plan Reviewer Toolkit
 
-Plan Reviewer should use these challenge lenses:
+Plan Reviewer should ask:
 
-- simpler design available?
-- architecture fit good?
-- public contract or schema risk?
-- failure-mode coverage good?
-- migration or rollback path safe?
-- data integrity safe?
-- concurrency or async safe?
-- performance acceptable?
-- security or privacy concerns?
-- observability and operability sufficient?
+- is there a simpler or safer plan?
+- are hidden boundaries or migrations being skipped?
+- does the proof actually match the proposed change?
+- what would force a re-plan?
+- what current external guidance could invalidate the plan?
 
-### Launchpad Rule
+## Architecture Reviewer Toolkit
 
-Use `Planner`'s work as a starting point, not a boundary. The job is to learn from the plan and then ask:
+Architecture Reviewer should focus on:
 
-- what is better than this?
-- what is more durable than this?
-- what are we missing because the first plan framed the problem too narrowly?
-
-### Current-Source Rule
-
-For external technologies, current practices, or framework-sensitive work:
-
-- check current official docs
-- check current release notes or migration guides when version behavior matters
-- use current web research for relevant, recent, high-signal sources when the question is about the best present-day approach
-- if current research is unavailable, say so and downgrade confidence
-
-Plan Reviewer should produce a better plan only when it is materially better, not merely different.
+- stable boundaries
+- rejected alternatives worth remembering
+- compatibility constraints
+- rollback and reversibility
+- new control surfaces and whether they are justified
+- whether the decision deserves an ADR
 
 ## Builder Toolkit
 
-Builder should use this implementation discipline:
+Builder should self-check for:
 
-### Read Before Write
-
-Before changing code, read:
-
-- affected implementation files
-- nearby tests
-- relevant project docs
-- existing patterns in the same subsystem
-
-### Repo-Native Pattern Rule
-
-Prefer:
-
-- existing abstractions over clever one-offs
-- existing naming and error-handling patterns
-- existing config, logging, and telemetry conventions
-
-### Framework Safety Rule
-
-If using unfamiliar or version-sensitive framework behavior:
-
-- verify the official docs before coding
-- do not rely on memory when behavior may have changed
-
-### Slice Checklist
-
-Before handing a slice off:
-
-- summarize what changed
-- run the smallest useful verification
-- self-check for duplication, hacky branching, hidden coupling, and config drift
-- note any deviation from the accepted plan
+- duplication
+- hidden coupling
+- hacky branching
+- config drift
+- rollback gaps
+- observability gaps
+- unplanned tier creep
 
 ## Validator Toolkit
 
-Validator should use this testing strategy:
+Validator should produce:
 
-### Falsification Rule
-
-The goal is not to make tests pass. The goal is to discover where the implementation breaks, lies, overfits, or silently fails.
-
-### Choose The Smallest Useful Test Level
-
-Pick the lowest level that gives real confidence:
-
-- unit: pure logic and branching
-- integration: boundaries between modules, database, queues, APIs, framework glue
-- end-to-end: user-critical flows and high-risk system behavior
-
-### Behavior Matrix
-
-Consider:
-
-- happy path
-- edge cases
-- failure cases
-- regression case for the bug or risk being addressed
-- validation, permission, or authorization cases if relevant
-
-### Test Design Rules
-
-Prefer:
-
-- behavior-focused tests over implementation-mirroring tests
-- deterministic fixtures and mocks
-- explicit reproduction of the bug being fixed when practical
-
-Avoid:
-
-- shallow happy-path-only tests
-- brittle snapshots without strong value
-- mocks that hide the real contract being tested
-
-### Test Evidence Note
-
-Always record:
-
-- what behavior is now covered
-- what is still unproven
-- why the chosen test level is sufficient
-- what break attempts were made and what they revealed
+- smallest useful test set
+- happy-path coverage
+- meaningful edge, failure, or regression coverage
+- rollback or reversibility checks when relevant
+- observability checks for `T2`
+- explicit gaps instead of silent optimism
 
 ## Reviewer Toolkit
 
-Reviewer should review through these fixed lenses:
+Reviewer should inspect:
 
 - correctness
-- regression risk
-- data integrity and state transitions
-- error handling
-- concurrency or async behavior
-- performance and hot-path risk
-- security or privacy
-- framework or library conformance
-- observability and debuggability
-- maintainability and module boundaries
-- adequacy of test evidence
-
-Review output should favor findings that materially change the ship decision over style commentary.
+- regressions
+- boundary leaks
+- maintainability hazards
+- missing tests
+- operational and observability gaps
+- drift against the accepted plan
 
 ## Documenter Toolkit
 
-Documenter should use these trigger rules:
+Documenter should check:
 
-Update docs when:
-
-- user-facing behavior changed
-- maintainer setup or workflow changed
-- install, uninstall, rollback, or ops steps changed
-
-Update changelog or release notes when:
-
-- shipped behavior changed
-- risk or rollout guidance changed
-- migration steps matter
-
-Return `none required` only after checking each trigger explicitly.
+- docs
+- changelog or release history
+- rollout or migration notes
+- ADR links or status
+- backlog moves for deferred work
+- whether the closeout story matches the actual diff
 
 ## Finaliser Toolkit
 
@@ -320,8 +184,20 @@ Finaliser should close with:
 
 - verdict
 - blockers
-- non-blocking concerns
+- unresolved waivers
+- acceptance criteria still missing evidence
 - residual risks
-- confidence based on evidence and isolation strength
+- confidence based on isolation and proof strength
+- whether `./scripts/workflow/ship-check.sh` passed cleanly
 
-If the work is locally good but globally not yet ready, say so plainly.
+## Workflow Steward Toolkit
+
+Workflow Steward should review:
+
+- escaped defects or near misses
+- repeated waivers
+- recurring drift classes
+- repeated reviewer findings
+- repeated test or docs misses
+- helper-lane gaps
+- workflow changes that deserve backlog or ADR follow-up

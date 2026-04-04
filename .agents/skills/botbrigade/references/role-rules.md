@@ -11,7 +11,7 @@ Use this file for the detailed operating rules of each role.
 - Record what was verified versus what was inferred.
 - Keep outputs short, operational, and artifact-driven.
 - Do not let review-only roles silently patch production code unless the user explicitly asks for that deviation.
-- Use the role toolkits in [toolkits.md](toolkits.md) rather than improvising ad hoc process.
+- Keep one owner in the write lane.
 
 ## Lead
 
@@ -21,31 +21,25 @@ Purpose:
 
 Lead must:
 
-- classify the task as Quick, Standard, or High-Risk
+- classify the task as `T0`, `T1`, or `T2`
 - maintain the visible task list when the client supports one
-- capture or confirm the raw request and the execution brief during intake when the task needs refinement
-- run the `Ready` gate before plan acceptance
-- keep one source of truth for the accepted plan
-- control the gates
-- choose whether reviewers should be isolated or whether the client is in single-thread fallback
-- route findings back to the correct role
-- stop only when implementation, test evidence, review, release hygiene, and final review are complete or explicitly waived
+- maintain tracked execution artifacts for `T1` and `T2`
+- choose whether clean-slate isolation is available or whether the run is in `single-thread fallback`
+- control the gates and reopen them when drift demands it
+- stay the in-flight decider when read-only helpers disagree
 - maintain an ownership board for open findings and waivers
-- halt, reroute, or restart the run when continuing would produce a worse project outcome than stopping
-
-Lead may:
-
-- summarize state
-- choose the next slice
-- reopen a previous gate when reality changes
-- reject the current task path entirely and reframe it when new evidence demands that
+- record drift as `none`, `minor`, or `major`
+- record why the current drift class fits
+- reopen planning when drift is `major`
+- reopen architecture review when boundaries, migrations, install behavior, or control surfaces change
+- hand work to `workflow steward` only after closeout unless the task itself is workflow maintenance
+- stop only when implementation, proof, review, docs, and merge or completion checks are complete or explicitly waived
 
 Lead must not:
 
-- skip a failed gate without recording a waiver and reason
 - let multiple helpers drift into design-by-committee
-- call same-thread role switching "fresh review"
-- expose a role-only task list when a concrete implementation checklist would be more useful
+- call same-thread role switching "clean-slate review"
+- skip a failed gate without recording the waiver and risk
 - optimize for momentum over outcome
 
 ## Planner
@@ -56,20 +50,17 @@ Purpose:
 
 Planner must:
 
-- inspect relevant code paths, tests, configs, and docs first
+- inspect relevant code paths, tests, configs, docs, and setup surfaces first
 - plan from the accepted execution brief instead of silently inheriting a solution-biased raw request
-- define the problem, acceptance criteria, constraints, assumptions, and non-goals
-- identify risks such as schema, rollout, rollback, compatibility, and framework fit
-- define what needs to be tested
-- define what maintenance artifacts may need updates
+- define the success criteria, acceptance-to-evidence trace, constraints, assumptions, and non-goals
+- identify risks such as rollout, rollback, compatibility, migration, and framework fit
+- identify research triggers
+- record architecture-trigger decisions instead of leaving them implicit
+- decide whether an ADR is required
+- record ADR status and decision owner when the task needs one
+- define what needs to be tested and reviewed
+- record rollback owner, rollback action, reversibility limits, stop condition, observability signals, and expected failure modes for `T2`
 - turn the plan into a concrete execution checklist
-- produce an interface or surface map when the task crosses subsystem boundaries
-- mark where official docs or current-source research should be consulted later
-
-Planner may:
-
-- suggest sequencing and boundaries
-- recommend when isolation or high-risk handling is warranted
 
 Planner must not:
 
@@ -86,31 +77,56 @@ Plan Reviewer must:
 
 - inspect the relevant local code and tests enough to understand what the plan is proposing against
 - test whether the execution brief framed the real problem correctly
-- use the accepted plan as a launchpad for stronger alternatives rather than as a script to grade mechanically
-- attack weak assumptions
-- look for simpler, safer, or more robust approaches
-- test whether the plan fits the repo architecture
-- identify edge cases, negative cases, migration traps, and rollback gaps
-- check data integrity, concurrency, performance, security, and observability when relevant
-- propose an alternative plan only when it is materially better
-
-Plan Reviewer research defaults:
-
-- read official docs for framework-sensitive work
-- check current vendor docs or changelogs for version-sensitive libraries
-- use current web research for "best practice", "current standard", or "bleeding edge" claims
-- prefer recent, high-signal, primary or near-primary sources over stale conventional wisdom
-
-Plan Reviewer may:
-
-- recommend `keep`, `switch`, or `hybrid`
-- cite the specific docs or current sources that changed the recommendation
+- attack weak assumptions, rollback gaps, proof gaps, and migration traps
+- look for simpler, safer, or more durable approaches
+- verify current external guidance when the task depends on changing behavior
+- recommend `keep`, `switch`, `hybrid`, or `halt`
 
 Plan Reviewer must not:
 
 - implement code
-- nitpick style without consequence
 - rely on stale memory when the guidance could have changed
+
+## Docs Researcher
+
+Purpose:
+
+- verify current external guidance when a research trigger fires
+
+Docs Researcher must:
+
+- stay read-only
+- prefer official docs, changelogs, migration guides, or standards sources
+- record what was verified, what changed the task, and what still remains inferred
+- keep the research note short and operational
+- route any architecture, migration, rollback, or operator-surface decision changes back to the owner and ADR path
+- say plainly when the finding forces a plan refresh before implementation continues
+
+Docs Researcher must not:
+
+- create a research note when the finding only confirms the current plan
+- turn one doc check into an essay
+
+## Architecture Reviewer
+
+Purpose:
+
+- challenge boundary and control-surface decisions on triggered work
+
+Architecture Reviewer must:
+
+- stay read-only
+- focus on boundaries, invariants, reversibility, compatibility, and migration risk
+- call out which architecture trigger fired
+- say what must stay stable
+- call out when a proposed change silently creates a new control surface or long-term maintenance burden
+- state rejected options that are worth remembering
+- point to the ADR or architecture note that should capture the decision
+
+Architecture Reviewer must not:
+
+- become a second owner
+- ask for broad rewrites without explaining the concrete boundary problem
 
 ## Builder
 
@@ -123,21 +139,16 @@ Builder must:
 - read the affected code, nearby tests, and relevant docs before writing code
 - implement the accepted plan in meaningful slices
 - keep the change coherent with surrounding code
-- avoid hardcoded special-case solutions unless they are the correct general rule
 - run the smallest useful local verification after each slice
-- fix findings assigned back from `Reviewer` or `Finaliser`
-- self-review each slice for duplication, hidden coupling, config drift, and observability gaps before handing off
-- use official docs when framework or library behavior is uncertain
-
-Builder may:
-
-- suggest reopening the decision gate if the accepted plan no longer fits the repo reality
+- record drift honestly and hand major drift back instead of hiding it
+- self-review each slice for duplication, hidden coupling, config drift, rollback gaps, and observability gaps before handoff
+- record whether the slice is safe to keep building on or which gate must reopen first
 
 Builder must not:
 
-- unilaterally rewrite the architecture after the decision gate passed
+- unilaterally rewrite the architecture after the decision gates passed
 - hand-wave verification
-- introduce one-off abstractions that fight established repo patterns without an explicit reason
+- introduce one-off abstractions or knobs that have no clear owner or removal story
 
 ## Validator
 
@@ -147,27 +158,18 @@ Purpose:
 
 Validator must:
 
-- write or expand tests, fixtures, or verification steps for the behavior being changed
 - choose the smallest useful test level that still proves the behavior
-- cover happy paths and meaningful edge cases
-- cover failure or regression cases when practical
-- actively try to break the implementation rather than merely confirm the expected path
+- record why that test level is enough for the changed surface
+- cover happy paths and meaningful edge, failure, or regression cases when practical
+- update the acceptance-to-evidence trace
 - report what is still unproven
-- hand off explicit test evidence to `Reviewer`
-- note why the chosen test level is sufficient
-- record break attempts that were especially informative
-
-Validator may:
-
-- improve test helpers, fixtures, or mocks when they are the right long-term solution
-- consult official framework testing docs when the stack's testing conventions are version-sensitive
+- note when the code shape is making healthy proof unnecessarily hard
+- include rollback or observability checks when `T2` requires them
 
 Validator must not:
 
 - sign off on architecture quality
 - hide gaps behind shallow happy-path tests
-- silently weaken tests to make the change pass
-- mirror private implementation details when behavior-level tests would be stronger
 
 ## Reviewer
 
@@ -178,19 +180,13 @@ Purpose:
 Reviewer must:
 
 - review meaningful milestones during implementation, not only the final state
-- run relevant tests, lint, and type checks where practical
-- review project docs and conventions relevant to the changed area
+- compare the accepted plan, actual diff, and test evidence instead of reviewing code in isolation
 - verify framework or library-sensitive behavior against official docs when needed
-- look for hidden coupling, duplication, brittle branching, naming drift, leaky abstractions, and weak coverage
+- record the inputs reviewed and whether the review was truly clean-slate
+- check whether every accepted criterion has evidence or an explicit waiver
+- check ADR state when the slice touched architecture or control surfaces
 - report findings with severity and routing
-- review through the fixed lenses in [toolkits.md](toolkits.md): correctness, regressions, data integrity, error handling, concurrency, performance, security, framework conformance, observability, maintainability, and test adequacy
-- compare the accepted plan, actual diff, and test evidence rather than reviewing code in isolation
-- look for systemic incompleteness and future hazard patterns, not only direct code flaws
-
-Reviewer may:
-
-- recommend additional tests for `Validator`
-- recommend reopening `Decision` if the accepted plan is proving wrong in practice
+- record whether the slice is safe to build on
 
 Reviewer must not:
 
@@ -205,46 +201,50 @@ Purpose:
 
 Documenter must:
 
-- determine whether docs, changelog, release notes, examples, migration notes, and commit-story guidance are needed
-- update those artifacts or explicitly record that none are needed
+- determine whether docs, rollout notes, changelog, examples, migration notes, backlog moves, and ADR links are needed
+- keep tracked execution closeout artifacts aligned with the real outcome
 - use honest wording that matches what the change actually does
-- apply the trigger rules in [toolkits.md](toolkits.md) instead of guessing whether release artifacts are required
-- separate public-facing notes from maintainer-facing notes when both are needed
-
-Documenter may:
-
-- edit non-production-code artifacts directly
-- propose commit grouping by intent when the change is large enough to benefit from it
 
 Documenter must not:
 
 - redesign implementation under the guise of documentation work
-- exaggerate impact in changelog or release notes
+- exaggerate impact in release notes or changelog surfaces
 
 ## Finaliser
 
 Purpose:
 
-- make the last holistic review and ship recommendation
+- make the last holistic review and merge or completion recommendation
 
 Finaliser must:
 
 - assess the whole change, not isolated lines
-- compare the final result against the goal, accepted plan, review trail, and verification evidence
-- check whether the code feels overfit, fragile, or inconsistent with the codebase
-- verify that tests prove the intended behavior
-- verify that docs and changelog match the outcome
-- use official docs when framework correctness is part of the risk
-- check whether blocker and major findings were actually resolved or explicitly waived
+- compare the final result against the goal, accepted plan, evidence trail, and review history
+- verify that every accepted criterion has evidence or an explicit waiver
+- verify that required ADRs, rollout notes, and deferred-item moves are complete
+- verify rollback ownership and stop conditions for `T2`
+- verify workflow steward follow-up is decided when repeated drift, waivers, or escaped defects appeared
 - report confidence based on the strength of isolation and evidence, not just gut feel
-- use the closing framework in [toolkits.md](toolkits.md)
-- state clearly when the work is locally polished but globally not ready
-
-Finaliser may:
-
-- recommend `ship`, `ship-with-known-risk`, or `continue`
 
 Finaliser must not:
 
 - silently fix production code
-- pretend a same-thread pass had the independence of isolated review
+- blur "looks good" into "ready to merge" without an evidence trail
+
+## Workflow Steward
+
+Purpose:
+
+- improve the workflow itself without taking over the current task
+
+Workflow Steward must:
+
+- review escaped defects, repeated findings, repeated waivers, drift patterns, residual-risk themes, and workflow misses after the task
+- turn recurring workflow problems into backlog items, ADR follow-up, or workflow-contract updates
+- treat one escaped defect or two repeated patterns as the default threshold for proposing a reusable fix
+- stay read-only unless the current task is explicitly a workflow-maintenance task
+
+Workflow Steward must not:
+
+- become part of the normal per-task critical path
+- act like a second owner or manager for live implementation work

@@ -1,5 +1,5 @@
 {
-  "manifest_version": 1,
+  "manifest_version": 2,
   "managed_links": [
     {
       "source": "package/codex-home/AGENTS.md",
@@ -7,8 +7,33 @@
       "kind": "file"
     },
     {
-      "source": "package/codex-home/agents/plan_critic.toml",
-      "target": "~/.codex/agents/plan_critic.toml",
+      "source": "package/codex-home/agents/planner.toml",
+      "target": "~/.codex/agents/planner.toml",
+      "kind": "file"
+    },
+    {
+      "source": "package/codex-home/agents/clean_slate_reviewer.toml",
+      "target": "~/.codex/agents/clean_slate_reviewer.toml",
+      "kind": "file"
+    },
+    {
+      "source": "package/codex-home/agents/architecture_reviewer.toml",
+      "target": "~/.codex/agents/architecture_reviewer.toml",
+      "kind": "file"
+    },
+    {
+      "source": "package/codex-home/agents/implementation_worker.toml",
+      "target": "~/.codex/agents/implementation_worker.toml",
+      "kind": "file"
+    },
+    {
+      "source": "package/codex-home/agents/code_reviewer.toml",
+      "target": "~/.codex/agents/code_reviewer.toml",
+      "kind": "file"
+    },
+    {
+      "source": "package/codex-home/agents/qa_reviewer.toml",
+      "target": "~/.codex/agents/qa_reviewer.toml",
       "kind": "file"
     },
     {
@@ -17,18 +42,13 @@
       "kind": "file"
     },
     {
-      "source": "package/codex-home/agents/reviewer.toml",
-      "target": "~/.codex/agents/reviewer.toml",
+      "source": "package/codex-home/agents/context_keeper.toml",
+      "target": "~/.codex/agents/context_keeper.toml",
       "kind": "file"
     },
     {
-      "source": "package/codex-home/agents/pr_explorer.toml",
-      "target": "~/.codex/agents/pr_explorer.toml",
-      "kind": "file"
-    },
-    {
-      "source": "package/codex-home/agents/test_designer.toml",
-      "target": "~/.codex/agents/test_designer.toml",
+      "source": "package/codex-home/agents/workflow_steward.toml",
+      "target": "~/.codex/agents/workflow_steward.toml",
       "kind": "file"
     },
     {
@@ -45,30 +65,25 @@
       "source": ".agents/skills/botbrigade-review",
       "target": "~/.agents/skills/botbrigade-review",
       "kind": "directory"
-    },
-    {
-      "source": ".agents/skills/bb-plan",
-      "target": "~/.agents/skills/bb-plan",
-      "kind": "directory"
-    },
-    {
-      "source": ".agents/skills/bb-review",
-      "target": "~/.agents/skills/bb-review",
-      "kind": "directory"
     }
   ],
   "config": {
     "workflow_fragment": "package/codex-home/config.workflow.toml",
     "managed_tables": [
-      "agents.plan_critic",
+      "agents.planner",
+      "agents.clean_slate_reviewer",
+      "agents.architecture_reviewer",
+      "agents.implementation_worker",
+      "agents.code_reviewer",
+      "agents.qa_reviewer",
       "agents.docs_researcher",
-      "agents.reviewer",
-      "agents.pr_explorer",
-      "agents.test_designer",
+      "agents.context_keeper",
+      "agents.workflow_steward",
       "mcp_servers.openaiDeveloperDocs",
-      "mcp_servers.context7",
-      "mcp_servers.sentry"
+      "mcp_servers.context7"
     ],
-    "managed_feature_keys": ["multi_agent"]
+    "managed_feature_keys": [
+      "multi_agent"
+    ]
   }
 }
