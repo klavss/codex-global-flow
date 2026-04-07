@@ -28,12 +28,15 @@ If the user invokes `$botbrigade` without narrowing the scope:
 1. classify the work as `T0`, `T1`, or `T2`
 2. for `T1` and `T2`, use `docs/execution/tasks/<task-id>/` as the only shared memory
 3. plan before broad implementation
-4. run `./scripts/workflow/preflight.sh --task-id <task-id>` before broad implementation
-5. implement one meaningful slice at a time
-6. refresh proof and review artifacts before more work piles on
-7. finish with `./scripts/workflow/ship-check.sh --task-id <task-id>`
+4. for `T1` and `T2`, run the clean-slate challenge when helper lanes are available and record `passed` or `waived` in `plan.md`
+5. run `./scripts/workflow/preflight.sh --task-id <task-id>` before broad implementation
+6. implement one meaningful slice at a time
+7. refresh proof and review artifacts before more work piles on
+8. finish with `./scripts/workflow/ship-check.sh --task-id <task-id>`
 
 If the environment cannot provide isolated helper lanes, record `single-thread fallback`, the waiver, and the reduced confidence.
+
+Same-thread self-critique does not satisfy the clean-slate gate.
 
 ## Surviving Helper Lanes
 

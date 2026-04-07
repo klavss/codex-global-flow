@@ -89,6 +89,16 @@ Research update rule:
 - Status:
 - Decision owner:
 
+## Clean-Slate Challenge Gate
+
+- Clean-slate review required:
+- Why:
+- Clean-slate reviewer lane:
+- Clean-slate status: `pending` -> `passed` / `waived` before broad implementation starts
+- Clean-slate evidence:
+- Clean-slate waiver ID:
+- Clean-slate residual risk:
+
 ## Rollback, Reversibility, And Observability
 
 Verified:

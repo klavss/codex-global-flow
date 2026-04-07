@@ -36,6 +36,8 @@ Verified:
 | Prove And Review |  |  |
 | Merge And Completion |  |  |
 
+For `T1` and `T2`, do not leave `Challenge` implied. Record whether it `passed` or was `waived`.
+
 ## Current Milestone
 
 Verified:

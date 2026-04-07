@@ -217,6 +217,16 @@ class WorkflowGuardTests(unittest.TestCase):
             - Status: `accepted`
             - Decision owner: owner
 
+            ## Clean-Slate Challenge Gate
+
+            - Clean-slate review required: yes
+            - Why: T2 workflow changes need fresh challenge pressure
+            - Clean-slate reviewer lane: `clean_slate_reviewer`
+            - Clean-slate status: `passed`
+            - Clean-slate evidence: challenge feedback was incorporated before implementation
+            - Clean-slate waiver ID: none
+            - Clean-slate residual risk: none beyond normal review risk
+
             ## Rollback, Reversibility, And Observability
 
             Verified:
@@ -506,6 +516,38 @@ class WorkflowGuardTests(unittest.TestCase):
             )
             self.assertEqual(passed.returncode, 0, msg=passed.stdout + passed.stderr)
             self.assertIn("Result: passed", passed.stdout)
+
+    def test_preflight_requires_explicit_t2_clean_slate_status(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            target_repo = (Path(tmp_dir) / "target").resolve()
+            self.init_git_repo(target_repo)
+            self.bootstrap_repo(target_repo)
+
+            subprocess.run(
+                ["./scripts/workflow/setup-worktree.sh", "--task-id", "demo-task", "--tier", "T2"],
+                cwd=target_repo,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.write_ready_packet(target_repo, task_id="demo-task", tier="T2", include_release=True)
+
+            plan_path = target_repo / "docs" / "execution" / "tasks" / "demo-task" / "plan.md"
+            broken_plan = plan_path.read_text(encoding="utf-8").replace(
+                "- Clean-slate status: `passed`\n",
+                "- Clean-slate status: `pending`\n",
+            )
+            plan_path.write_text(broken_plan, encoding="utf-8")
+
+            failed = subprocess.run(
+                ["./scripts/workflow/preflight.sh", "--task-id", "demo-task"],
+                cwd=target_repo,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertNotEqual(failed.returncode, 0)
+            self.assertIn("WF-CHALLENGE", failed.stdout)
 
     def test_ship_check_requires_release_note_for_t2(self) -> None:
         with tempfile.TemporaryDirectory() as tmp_dir:

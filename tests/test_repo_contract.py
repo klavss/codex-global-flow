@@ -36,6 +36,7 @@ class RepoContractTests(unittest.TestCase):
             "docs/task-packets.md",
             "docs/adr/ADR-template.md",
             "docs/adr/ADR-0001-workflow-v1-reset.md",
+            "docs/adr/ADR-0002-clean-slate-challenge-gate.md",
             "docs/execution/templates/working-memory.md",
             "docs/execution/templates/plan.md",
             "docs/execution/templates/research-note.md",

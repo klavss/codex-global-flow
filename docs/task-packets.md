@@ -23,7 +23,7 @@ That creates the packet if needed and points the task at `codex/<task-id>`.
 Keep these files in the task packet:
 
 - `working-memory.md`: current gate, milestone, decisions, drift, blockers, waivers, and next steps
-- `plan.md`: accepted brief, success criteria, evidence plan, risks, and validation strategy
+- `plan.md`: accepted brief, success criteria, evidence plan, risks, validation strategy, and the clean-slate outcome for `T1` and `T2`
 - `test-report.md`: commands run, behavior matrix, evidence, and gaps
 - `review-report.md`: review mode, findings, safety decision, waivers, and residual risk
 - `backlog.md`: deferred items only
@@ -43,6 +43,8 @@ Without them, long threads drift and handoff quality drops fast.
 
 - Refresh the packet before broad implementation continues.
 - Refresh the packet after each meaningful phase.
+- For `T1` and `T2`, record the clean-slate outcome in `plan.md` before broad implementation starts.
+- Record it as `passed` when fresh review really happened, or `waived` when you are using `single-thread fallback`.
 - Classify drift as `none`, `minor`, or `major`.
 - Reopen the plan if the current proof no longer fits.
 - Record waivers in `working-memory.md` with `Waiver ID`, `Gate`, `Why`, and `Risk accepted`.

@@ -43,6 +43,9 @@ Treat work as non-trivial when it spans multiple files or modules, changes share
 - Cover the happy path and at least one meaningful edge, failure, or regression case when practical.
 - Keep acceptance criteria traceable to evidence in the plan, test report, and review report.
 - Use read-only helper lanes for planning, clean-slate critique, architecture review, QA review, code review, docs research, and continuity when they are available.
+- For `T1` and `T2`, run the clean-slate challenge before broad implementation when helper lanes are available.
+- Same-thread self-critique does not satisfy the clean-slate gate.
+- For `T2`, keep the clean-slate outcome explicit in `plan.md` as `passed` or `waived` before broad implementation starts.
 - If isolated review is not available, record `single-thread fallback`, the waiver, and the reduced confidence.
 
 ## T2 Rules

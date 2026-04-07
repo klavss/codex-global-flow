@@ -70,11 +70,12 @@ If you already have the branch or worktree and only need the lower-level helper,
 For `T1` and `T2`:
 
 1. refresh `working-memory.md` and `plan.md`
-2. run `./scripts/workflow/preflight.sh --task-id <task-id>`
-3. implement one meaningful slice
-4. refresh `test-report.md` and `review-report.md`
-5. repeat if the plan still holds
-6. finish with `./scripts/workflow/ship-check.sh --task-id <task-id>`
+2. run the clean-slate challenge when helper lanes are available and record the outcome in `plan.md`
+3. run `./scripts/workflow/preflight.sh --task-id <task-id>`
+4. implement one meaningful slice
+5. refresh `test-report.md` and `review-report.md`
+6. repeat if the plan still holds
+7. finish with `./scripts/workflow/ship-check.sh --task-id <task-id>`
 
 Reopen the plan when drift becomes `major`, proof no longer fits, or the work crosses into new boundaries.
 
@@ -93,6 +94,10 @@ Use these read-only helper lanes when available:
 - `context_keeper`
 
 If isolated review is not available, record `single-thread fallback` and the waiver in the packet.
+
+Same-thread self-critique does not count as a clean-slate pass.
+
+For `T2`, `preflight` expects the plan to say whether the clean-slate gate `passed` or was explicitly `waived`.
 
 ## Proof
 

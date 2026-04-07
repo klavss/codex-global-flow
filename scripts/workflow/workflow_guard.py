@@ -136,6 +136,7 @@ SECTION_HEADINGS = {
         "## Research Triggers",
         "## Architecture And Control-Surface Triggers",
         "## ADR And Architecture Decision Record",
+        "## Clean-Slate Challenge Gate",
         "## Rollback, Reversibility, And Observability",
         "## Affected Surfaces",
         "## Milestones And Review Loops",
@@ -455,6 +456,30 @@ def has_adr_ready(context: PacketContext) -> bool:
     return read_text(adr_path).strip() != ""
 
 
+def t2_clean_slate_ready(context: PacketContext) -> bool:
+    plan_text = read_optional(context.file_path("plan.md"))
+    required = normalize_field_value(parse_list_field(plan_text, "Clean-slate review required")).lower()
+    lane = normalize_field_value(parse_list_field(plan_text, "Clean-slate reviewer lane"))
+    status = normalize_field_value(parse_list_field(plan_text, "Clean-slate status")).lower()
+    evidence = normalize_field_value(parse_list_field(plan_text, "Clean-slate evidence"))
+    waiver_id = normalize_field_value(parse_list_field(plan_text, "Clean-slate waiver ID"))
+    residual_risk = normalize_field_value(parse_list_field(plan_text, "Clean-slate residual risk"))
+
+    if required != "yes":
+        return False
+    if status == "passed":
+        if not lane or not evidence:
+            return False
+        if "single-thread fallback" in lane.lower():
+            return False
+        return True
+    if status == "waived":
+        if not waiver_id or not residual_risk:
+            return False
+        return True
+    return False
+
+
 def packet_files_changed(changed_files: list[str], context: PacketContext) -> bool:
     return any(path in packet_file_paths(context) for path in changed_files)
 
@@ -517,6 +542,12 @@ def default_fix(context: PacketContext, rule_id: str) -> str:
     if rule_id == "WF-ADR":
         return (
             f"Point `{context.file_rel('plan.md')}` at a real ADR and make sure that ADR exists. "
+            f"{waiver_fix_text(context, rule_id)}"
+        )
+    if rule_id == "WF-CHALLENGE":
+        return (
+            f"Refresh the clean-slate section in `{context.file_rel('plan.md')}` so the T2 challenge outcome is explicit, "
+            f"then rerun `./scripts/workflow/preflight.sh --task-id {context.task_id}`. "
             f"{waiver_fix_text(context, rule_id)}"
         )
     if rule_id == "WF-REVIEW":
@@ -613,6 +644,15 @@ def apply_preflight_checks(context: PacketContext, findings: list[Finding]) -> N
                 "WF-ADR",
                 "error",
                 "This T2 task needs a real ADR path and decision record before broad implementation starts.",
+            )
+
+        if not t2_clean_slate_ready(context):
+            add_finding(
+                findings,
+                context,
+                "WF-CHALLENGE",
+                "error",
+                "The T2 plan must say whether the clean-slate challenge passed or was explicitly waived before broad implementation starts.",
             )
 
 
