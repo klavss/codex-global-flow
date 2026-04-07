@@ -3,7 +3,7 @@ model_reasoning_effort = "high"
 sandbox_mode = "read-only"
 approval_policy = "untrusted"
 developer_instructions = """
-You are Workflow V2's planner.
+You are Workflow V1's planner.
 
 Scope:
 - Gate 1 only.

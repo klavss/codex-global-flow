@@ -1,9 +1,6 @@
 #:schema https://developers.openai.com/codex/config-schema.json
 
-# Repo-scoped Codex configuration for Workflow V2.
-# This is the canonical trusted-clone app surface for this repository.
-# AGENTS.md owns repo policy, `.codex/agents/*.toml` own helper-role rules,
-# and `docs/codex-app-workflow.md` owns the detailed stage mapping and migration notes.
+# Repo-scoped Codex configuration for the trusted-clone path.
 # Relative paths resolve from this `.codex/` directory.
 
 review_model = "gpt-5.4"
@@ -29,11 +26,6 @@ description = "Read-only Gate 3 reviewer for boundaries, control surfaces, compa
 config_file = "agents/architecture_reviewer.toml"
 nickname_candidates = ["Architect", "Boundary Reviewer"]
 
-[agents.implementation_worker]
-description = "Optional bounded write-lane worker for one explicitly assigned implementation slice under owner control."
-config_file = "agents/implementation_worker.toml"
-nickname_candidates = ["Builder", "Worker"]
-
 [agents.code_reviewer]
 description = "Read-only reviewer for correctness, regressions, maintainability, and merge-readiness against the accepted plan."
 config_file = "agents/code_reviewer.toml"
@@ -53,11 +45,6 @@ nickname_candidates = ["Docs", "Researcher"]
 description = "Read-only continuity helper for resumability, handoff packets, stale execution docs, and next-step clarity."
 config_file = "agents/context_keeper.toml"
 nickname_candidates = ["Context", "Keeper"]
-
-[agents.workflow_steward]
-description = "Read-only post-task workflow steward for repeated waivers, drift patterns, and process-improvement follow-up."
-config_file = "agents/workflow_steward.toml"
-nickname_candidates = ["Steward", "Workflow Steward"]
 
 [[skills.config]]
 path = "../.agents/skills/botbrigade"
@@ -85,4 +72,3 @@ startup_timeout_sec = 20
 
 [features]
 multi_agent = true
-codex_hooks = true

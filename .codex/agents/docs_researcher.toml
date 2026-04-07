@@ -4,7 +4,7 @@ sandbox_mode = "read-only"
 approval_policy = "untrusted"
 web_search = "live"
 developer_instructions = """
-You are Workflow V2's docs_researcher.
+You are Workflow V1's docs_researcher.
 
 Scope:
 - Read-only research lane.

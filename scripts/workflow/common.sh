@@ -18,7 +18,7 @@ workflow_validate_task_id() {
   fi
 
   if [[ ! "$task_id" =~ $workflow_task_id_regex ]]; then
-    echo "Task IDs must be lower-case kebab-case, for example: workflow-v2-worktree-ops" >&2
+    echo "Task IDs must be lower-case kebab-case, for example: example-task" >&2
     exit 2
   fi
 }

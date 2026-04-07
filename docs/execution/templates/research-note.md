@@ -1,4 +1,4 @@
-# Research Note Template
+# Research Note
 
 Use this note only when a research trigger fires and the findings could change the plan, proof, ADR, rollout, or operator guidance.
 

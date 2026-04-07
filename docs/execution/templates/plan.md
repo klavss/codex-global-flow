@@ -1,4 +1,4 @@
-# Plan Template
+# Plan
 
 Use this file as the accepted execution contract for the current slice.
 

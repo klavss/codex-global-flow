@@ -1,10 +1,10 @@
-# Working Memory Template
+# Working Memory
 
 Use this file as the live shared task snapshot.
 
 Refresh it whenever the gate, milestone, decision, drift, blocker, waiver, or next steps change.
 
-For branch-backed, worktree-backed, handoff-heavy, automation-backed, or parallel non-trivial work, keep the active copy in `docs/execution/tasks/<task-id>/`.
+For non-trivial work, keep the active copy in `docs/execution/tasks/<task-id>/`.
 
 ## Task Snapshot
 

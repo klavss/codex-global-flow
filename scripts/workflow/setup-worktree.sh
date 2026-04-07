@@ -5,7 +5,6 @@ script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=./common.sh
 source "$script_dir/common.sh"
 
-mode="worktree"
 task_id=""
 tier="T1"
 validate_after=0
@@ -13,18 +12,14 @@ dry_run=0
 
 usage() {
   cat <<'EOF'
-Usage: ./scripts/workflow/setup-worktree.sh [--mode local|worktree|automation-worktree] [--task-id <task-id>] [--tier T0|T1|T2] [--validate] [--dry-run]
+Usage: ./scripts/workflow/setup-worktree.sh --task-id <task-id> [--tier T1|T2] [--validate] [--dry-run]
 
-Prepare a checkout for Workflow V2 worktree-safe execution.
+Prepare a checkout for non-trivial task work.
 EOF
 }
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --mode)
-      mode="$2"
-      shift 2
-      ;;
     --task-id)
       task_id="$2"
       shift 2
@@ -53,34 +48,23 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-case "$mode" in
-  local|worktree|automation-worktree) ;;
-  *)
-    echo "Unsupported mode: $mode" >&2
-    exit 2
-    ;;
-esac
+workflow_validate_task_id "$task_id"
 
 case "$tier" in
-  T0|T1|T2) ;;
+  T1|T2) ;;
   *)
-    echo "Tier must be T0, T1, or T2." >&2
+    echo "Tier must be T1 or T2." >&2
     exit 2
     ;;
 esac
-
-if [[ -n "$task_id" ]]; then
-  workflow_validate_task_id "$task_id"
-fi
 
 repo_root="$(workflow_repo_root)"
 cd "$repo_root"
 
 workflow_require_file "$repo_root/AGENTS.md"
 workflow_require_file "$repo_root/.codex/config.toml"
-workflow_require_file "$repo_root/.codex/README.md"
-workflow_require_file "$repo_root/docs/worktree-protocol.md"
-workflow_require_file "$repo_root/docs/execution/tasks/README.md"
+workflow_require_file "$repo_root/docs/workflow.md"
+workflow_require_file "$repo_root/docs/task-packets.md"
 workflow_require_file "$repo_root/docs/execution/templates/working-memory.md"
 workflow_require_file "$repo_root/docs/execution/templates/plan.md"
 workflow_require_file "$repo_root/docs/execution/templates/research-note.md"
@@ -101,61 +85,43 @@ if ! command -v python3 >/dev/null 2>&1; then
   exit 1
 fi
 
+current_branch="$(workflow_current_branch)"
+expected_branch="$(workflow_branch_name "$task_id")"
+suggested_worktree="$(workflow_worktree_hint "$task_id")"
+
 if [[ "$dry_run" -eq 0 ]]; then
   mkdir -p "$repo_root/docs/execution/tasks"
+  "$repo_root/scripts/workflow/init-task-packet.sh" --task-id "$task_id" --tier "$tier"
 fi
 
-current_branch="$(workflow_current_branch)"
-
-if [[ "$dry_run" -eq 0 && -n "$task_id" ]]; then
-  "$repo_root/scripts/workflow/init-task-packet.sh" --task-id "$task_id" --tier "$tier" --mode "$mode"
-fi
-
-echo "Workflow V2 checkout bootstrap: ok"
-echo "Mode: $mode"
+echo "Workflow checkout bootstrap: ok"
 echo "Repo: $repo_root"
 echo "Branch: $current_branch"
+echo "Task packet: docs/execution/tasks/$task_id/"
+echo "Suggested branch: $expected_branch"
+echo "Suggested worktree path: $suggested_worktree"
 
-if [[ -n "$task_id" ]]; then
-  expected_branch="$(workflow_branch_name "$task_id")"
-  suggested_worktree="$(workflow_worktree_hint "$task_id")"
-  echo "Suggested branch: $expected_branch"
-  echo "Suggested worktree path: $suggested_worktree"
+case "$current_branch" in
+  detached-head)
+    echo "Branch note: detached HEAD is normal for a fresh Codex worktree."
+    echo "Create branch $expected_branch here before long-lived work."
+    ;;
+  "$expected_branch") echo "Branch naming: ok" ;;
+  *)
+    echo "Branch note: current branch '$current_branch' does not match the recommended '$expected_branch'."
+    echo "Continue only if that mismatch is intentional."
+    ;;
+esac
 
-  case "$current_branch" in
-    detached-head)
-      echo "Branch note: fresh Codex worktrees start in detached HEAD."
-      echo "If you plan to keep working on this worktree, use Create branch here and name it $expected_branch."
-      ;;
-    "$expected_branch") echo "Branch naming: ok" ;;
-    *)
-      echo "Branch note: current branch '$current_branch' does not match the recommended '$expected_branch'."
-      echo "Continue only if that mismatch is intentional for this checkout."
-      ;;
-  esac
-fi
-
-echo
-if [[ -n "$task_id" && "$validate_after" -eq 1 && "$dry_run" -eq 0 ]]; then
+if [[ "$validate_after" -eq 1 && "$dry_run" -eq 0 ]]; then
+  echo
   "$repo_root/scripts/workflow/validate-worktree.sh" --task-id "$task_id"
 fi
 
-echo "Next steps:"
-if [[ -z "$task_id" ]]; then
-  echo "1. Pick a task ID, for example: workflow-v2-worktree-ops"
-  echo "2. Create the task packet:"
-  echo "   ./scripts/workflow/init-task-packet.sh --task-id <task-id> --tier $tier --mode $mode"
-  echo "3. Validate the packet:"
-  echo "   ./scripts/workflow/validate-worktree.sh --task-id <task-id>"
-  echo "4. Optional: run the repo test helper when this repo has a tests/ unittest suite:"
-  echo "   ./scripts/workflow/run-repo-tests.sh"
-else
-  echo "1. Refresh docs/execution/tasks/$task_id/working-memory.md and plan.md"
-  echo "2. Run the strict workflow preflight:"
-  echo "   ./scripts/workflow/preflight.sh --task-id $task_id"
-  echo "3. Optional: run the repo test helper when this repo has a tests/ unittest suite:"
-  echo "   ./scripts/workflow/run-repo-tests.sh"
-fi
 echo
-echo "Tracked task packets are the canonical shared memory for this path."
-echo "If you want optional local scratch, create .botbrigade yourself."
+echo "Next steps:"
+echo "1. Refresh docs/execution/tasks/$task_id/working-memory.md and plan.md"
+echo "2. Run ./scripts/workflow/preflight.sh --task-id $task_id"
+echo "3. Run ./scripts/workflow/run-repo-tests.sh when repo tests exist"
+echo
+echo "Tracked task packets are the only shared memory for non-trivial work."

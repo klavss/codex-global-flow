@@ -1,4 +1,4 @@
-# Test Report Template
+# Test Report
 
 Use this file after each meaningful validation run.
 
