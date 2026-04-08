@@ -34,6 +34,8 @@ If the user invokes `$botbrigade` without narrowing the scope:
 7. refresh proof and review artifacts before more work piles on
 8. finish with `./scripts/workflow/ship-check.sh --task-id <task-id>`
 
+If `.codex/workflow.toml` sets `collaboration.mode = "co-op"`, also run `./scripts/workflow/sync-check.sh start` before broad work and `./scripts/workflow/sync-check.sh end` before PR or closeout.
+
 If the environment cannot provide isolated helper lanes, record `single-thread fallback`, the waiver, and the reduced confidence.
 
 Same-thread self-critique does not satisfy the clean-slate gate.
@@ -80,6 +82,7 @@ Also use:
 - Use current primary sources when framework, library, API, tooling, or best-practice guidance may have changed.
 - Keep review lanes read-only.
 - Prefer stopping or simplifying over pushing through a bad direction.
+- In `co-op` mode, treat the configured remote trunk as code truth and stop when local state drifts away from it.
 
 ## Companion Skills
 

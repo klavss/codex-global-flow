@@ -32,11 +32,13 @@ class RepoContractTests(unittest.TestCase):
         required_paths = [
             "AGENTS.md",
             "README.md",
+            ".codex/workflow.toml",
             "docs/workflow.md",
             "docs/task-packets.md",
             "docs/adr/ADR-template.md",
             "docs/adr/ADR-0001-workflow-v1-reset.md",
             "docs/adr/ADR-0002-clean-slate-challenge-gate.md",
+            "docs/adr/ADR-0003-co-op-trunk-truth-mode.md",
             "docs/execution/templates/working-memory.md",
             "docs/execution/templates/plan.md",
             "docs/execution/templates/research-note.md",
@@ -51,6 +53,8 @@ class RepoContractTests(unittest.TestCase):
             "scripts/workflow/preflight.sh",
             "scripts/workflow/ship-check.sh",
             "scripts/workflow/run-repo-tests.sh",
+            "scripts/workflow/sync-check.sh",
+            "scripts/workflow/sync_check.py",
             "scripts/workflow/workflow_guard.py",
             "scripts/workflow/repo_kit.py",
         ]

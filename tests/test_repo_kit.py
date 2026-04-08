@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import subprocess
 import sys
+import tomllib
 import tempfile
 import unittest
 from pathlib import Path
@@ -22,7 +23,7 @@ class RepoKitTests(unittest.TestCase):
 
     def init_git_repo(self, repo_root: Path) -> None:
         repo_root.mkdir(parents=True, exist_ok=True)
-        subprocess.run(["git", "init", "-q", str(repo_root)], check=True, capture_output=True, text=True)
+        subprocess.run(["git", "init", "-q", "-b", "main", str(repo_root)], check=True, capture_output=True, text=True)
         subprocess.run(
             ["git", "-C", str(repo_root), "config", "user.email", "codex@example.com"],
             check=True,
@@ -55,11 +56,14 @@ class RepoKitTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, msg=result.stdout + result.stderr)
             self.assertTrue((target_repo / "AGENTS.md").exists())
             self.assertTrue((target_repo / ".codex" / "config.toml").exists())
+            self.assertTrue((target_repo / ".codex" / "workflow.toml").exists())
             self.assertTrue((target_repo / "docs" / "workflow.md").exists())
             self.assertTrue((target_repo / "docs" / "task-packets.md").exists())
             self.assertTrue((target_repo / "docs" / "execution" / "templates" / "working-memory.md").exists())
             self.assertTrue((target_repo / "docs" / "adr" / "ADR-template.md").exists())
             self.assertTrue((target_repo / "scripts" / "workflow" / "repo_kit.py").exists())
+            self.assertTrue((target_repo / "scripts" / "workflow" / "sync-check.sh").exists())
+            self.assertTrue((target_repo / "scripts" / "workflow" / "sync_check.py").exists())
             self.assertEqual(readme.read_text(encoding="utf-8"), "# My Repo\n")
             self.assertTrue((target_repo / "docs" / "execution" / "tasks").is_dir())
             self.assertFalse((target_repo / "docs" / "execution" / "tasks" / "demo-task").exists())
@@ -151,3 +155,27 @@ class RepoKitTests(unittest.TestCase):
 
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("Missing contract marker in docs/workflow.md", result.stdout)
+
+    def test_init_can_enable_coop_profile(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            target_repo = (Path(tmp_dir) / "target").resolve()
+            self.init_git_repo(target_repo)
+
+            result = self.run_repo_kit(
+                "init",
+                "--repo",
+                str(target_repo),
+                "--source",
+                str(self.root),
+                "--collaboration",
+                "co-op",
+                "--trunk-branch",
+                "trunk",
+                "--yes",
+            )
+
+            self.assertEqual(result.returncode, 0, msg=result.stdout + result.stderr)
+            config = tomllib.loads((target_repo / ".codex" / "workflow.toml").read_text(encoding="utf-8"))
+            self.assertEqual(config["collaboration"]["mode"], "co-op")
+            self.assertEqual(config["collaboration"]["trunk_branch"], "trunk")
+            self.assertEqual(config["collaboration"]["remote_name"], "origin")

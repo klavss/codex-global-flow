@@ -6,6 +6,7 @@ Use beginner-friendly language. Explain tradeoffs clearly and keep examples shor
 - Keep one owner in the write lane.
 - Prefer clear, direct solutions over clever ones.
 - Keep commits focused. Do not hide unrelated cleanup inside a feature change without saying so.
+- When `.codex/workflow.toml` sets `collaboration.mode = "co-op"`, treat the configured remote trunk as code truth, run `./scripts/workflow/sync-check.sh start|end`, and stop on major drift.
 
 ## Tiers
 
@@ -29,6 +30,7 @@ Treat work as non-trivial when it spans multiple files or modules, changes share
 ## Non-Trivial Flow
 
 - Start non-trivial work with `./scripts/workflow/setup-worktree.sh --task-id <task-id> --tier T1|T2 --validate` when possible.
+- In `co-op` mode, run `./scripts/workflow/sync-check.sh start` before broad implementation and `./scripts/workflow/sync-check.sh end` before PR or closeout.
 - Run `./scripts/workflow/preflight.sh --task-id <task-id>` before broad implementation.
 - Classify drift as `none`, `minor`, or `major`.
 - Reopen the plan if drift is `major`, proof no longer fits, or new boundaries are touched.

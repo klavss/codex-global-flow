@@ -12,6 +12,8 @@ For non-trivial work, keep the active copy in `docs/execution/tasks/<task-id>/`.
 - Task:
 - Tier: `T0` / `T1` / `T2`
 - Owner:
+- Collaboration profile: `solo` / `co-op`
+- Designated trunk:
 - Current gate:
 - Current milestone:
 - Isolation mode:

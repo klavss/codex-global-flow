@@ -43,6 +43,7 @@ Without them, long threads drift and handoff quality drops fast.
 
 - Refresh the packet before broad implementation continues.
 - Refresh the packet after each meaningful phase.
+- In repos using `.codex/workflow.toml` with `collaboration.mode = "co-op"`, keep the collaboration profile and designated trunk fields in `working-memory.md` accurate.
 - For `T1` and `T2`, record the clean-slate outcome in `plan.md` before broad implementation starts.
 - Record it as `passed` when fresh review really happened, or `waived` when you are using `single-thread fallback`.
 - Classify drift as `none`, `minor`, or `major`.

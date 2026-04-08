@@ -63,6 +63,7 @@ cd "$repo_root"
 
 workflow_require_file "$repo_root/AGENTS.md"
 workflow_require_file "$repo_root/.codex/config.toml"
+workflow_require_file "$repo_root/.codex/workflow.toml"
 workflow_require_file "$repo_root/docs/workflow.md"
 workflow_require_file "$repo_root/docs/task-packets.md"
 workflow_require_file "$repo_root/docs/execution/templates/working-memory.md"
@@ -74,6 +75,7 @@ workflow_require_file "$repo_root/docs/execution/templates/backlog.md"
 workflow_require_file "$repo_root/docs/execution/templates/release-rollout-note.md"
 workflow_require_file "$repo_root/scripts/workflow/init-task-packet.sh"
 workflow_require_file "$repo_root/scripts/workflow/validate-worktree.sh"
+workflow_require_file "$repo_root/scripts/workflow/sync-check.sh"
 
 if ! command -v git >/dev/null 2>&1; then
   echo "git is required." >&2
@@ -122,6 +124,7 @@ echo
 echo "Next steps:"
 echo "1. Refresh docs/execution/tasks/$task_id/working-memory.md and plan.md"
 echo "2. Run ./scripts/workflow/preflight.sh --task-id $task_id"
-echo "3. Run ./scripts/workflow/run-repo-tests.sh when repo tests exist"
+echo "3. In co-op repos, run ./scripts/workflow/sync-check.sh start before broad implementation"
+echo "4. Run ./scripts/workflow/run-repo-tests.sh when repo tests exist"
 echo
 echo "Tracked task packets are the only shared memory for non-trivial work."

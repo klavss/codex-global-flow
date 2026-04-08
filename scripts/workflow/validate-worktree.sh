@@ -45,6 +45,7 @@ cd "$repo_root"
 
 workflow_require_file "$repo_root/AGENTS.md"
 workflow_require_file "$repo_root/.codex/config.toml"
+workflow_require_file "$repo_root/.codex/workflow.toml"
 workflow_require_file "$repo_root/docs/workflow.md"
 workflow_require_file "$repo_root/docs/task-packets.md"
 workflow_require_file "$repo_root/docs/execution/templates/working-memory.md"
@@ -59,6 +60,7 @@ workflow_require_file "$repo_root/scripts/workflow/init-task-packet.sh"
 workflow_require_file "$repo_root/scripts/workflow/preflight.sh"
 workflow_require_file "$repo_root/scripts/workflow/ship-check.sh"
 workflow_require_file "$repo_root/scripts/workflow/run-repo-tests.sh"
+workflow_require_file "$repo_root/scripts/workflow/sync-check.sh"
 workflow_require_file "$repo_root/scripts/workflow/workflow_guard.py"
 workflow_require_file "$repo_root/scripts/workflow/repo_kit.py"
 
@@ -77,6 +79,7 @@ done
 echo "Task packet: docs/execution/tasks/$task_id/ ok"
 echo "Suggested branch: $expected_branch"
 echo "Suggested worktree path: $suggested_worktree"
+echo "Sync check: use ./scripts/workflow/sync-check.sh start|end when `.codex/workflow.toml` is in `co-op` mode"
 
 case "$current_branch" in
   detached-head)

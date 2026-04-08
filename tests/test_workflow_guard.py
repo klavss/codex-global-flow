@@ -23,7 +23,7 @@ class WorkflowGuardTests(unittest.TestCase):
 
     def init_git_repo(self, repo_root: Path) -> None:
         repo_root.mkdir(parents=True, exist_ok=True)
-        subprocess.run(["git", "init", "-q", str(repo_root)], check=True, capture_output=True, text=True)
+        subprocess.run(["git", "init", "-q", "-b", "main", str(repo_root)], check=True, capture_output=True, text=True)
         subprocess.run(
             ["git", "-C", str(repo_root), "config", "user.email", "codex@example.com"],
             check=True,
@@ -37,13 +37,27 @@ class WorkflowGuardTests(unittest.TestCase):
             text=True,
         )
 
-    def bootstrap_repo(self, repo_root: Path) -> None:
+    def init_bare_remote(self, repo_root: Path) -> None:
+        repo_root.mkdir(parents=True, exist_ok=True)
+        subprocess.run(["git", "init", "-q", "--bare", str(repo_root)], check=True, capture_output=True, text=True)
+
+    def commit_all(self, repo_root: Path, message: str) -> None:
+        subprocess.run(["git", "-C", str(repo_root), "add", "-A"], check=True, capture_output=True, text=True)
+        subprocess.run(
+            ["git", "-C", str(repo_root), "commit", "-q", "-m", message],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+
+    def bootstrap_repo(self, repo_root: Path, *extra_args: str) -> None:
         result = self.run_repo_kit(
             "init",
             "--repo",
             str(repo_root),
             "--source",
             str(self.root),
+            *extra_args,
             "--yes",
         )
         self.assertEqual(result.returncode, 0, msg=result.stdout + result.stderr)
@@ -68,6 +82,8 @@ class WorkflowGuardTests(unittest.TestCase):
             - Task: Example task
             - Tier: `{tier}`
             - Owner: main Codex write lane
+            - Collaboration profile: `solo`
+            - Designated trunk: `main`
             - Current gate: `Execute Slice`
             - Current milestone: first slice
             - Isolation mode: `single-thread fallback`
@@ -455,6 +471,26 @@ class WorkflowGuardTests(unittest.TestCase):
             check=False,
         )
 
+    def clone_peer_repo(self, remote_root: Path, clone_root: Path) -> None:
+        subprocess.run(
+            ["git", "clone", "-q", str(remote_root), str(clone_root)],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        subprocess.run(
+            ["git", "-C", str(clone_root), "config", "user.email", "peer@example.com"],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        subprocess.run(
+            ["git", "-C", str(clone_root), "config", "user.name", "Peer Tests"],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+
     def test_setup_worktree_creates_task_packet_and_validate_passes(self) -> None:
         with tempfile.TemporaryDirectory() as tmp_dir:
             target_repo = (Path(tmp_dir) / "target").resolve()
@@ -591,3 +627,129 @@ class WorkflowGuardTests(unittest.TestCase):
             )
             self.assertEqual(passed.returncode, 0, msg=passed.stdout + passed.stderr)
             self.assertIn("Result: passed", passed.stdout)
+
+    def test_preflight_requires_clean_checkout_in_coop_mode(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            target_repo = (Path(tmp_dir) / "target").resolve()
+            remote_repo = (Path(tmp_dir) / "remote.git").resolve()
+            self.init_git_repo(target_repo)
+            self.init_bare_remote(remote_repo)
+            subprocess.run(
+                ["git", "-C", str(target_repo), "remote", "add", "origin", str(remote_repo)],
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            self.bootstrap_repo(target_repo, "--collaboration", "co-op", "--trunk-branch", "main")
+            self.commit_all(target_repo, "bootstrap repo kit")
+            subprocess.run(
+                ["git", "-C", str(target_repo), "push", "-u", "origin", "main"],
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            subprocess.run(
+                ["git", "-C", str(target_repo), "checkout", "-q", "-b", "codex/demo-task"],
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            subprocess.run(
+                ["./scripts/workflow/setup-worktree.sh", "--task-id", "demo-task", "--tier", "T2"],
+                cwd=target_repo,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.write_ready_packet(target_repo, task_id="demo-task", tier="T2", include_release=True)
+            packet_path = target_repo / "docs" / "execution" / "tasks" / "demo-task" / "working-memory.md"
+            packet_text = packet_path.read_text(encoding="utf-8").replace(
+                "- Collaboration profile: `solo`\n",
+                "- Collaboration profile: `co-op`\n",
+            )
+            packet_path.write_text(packet_text, encoding="utf-8")
+            self.commit_all(target_repo, "prepare ready coop packet")
+
+            (target_repo / "README.md").write_text("dirty\n", encoding="utf-8")
+
+            failed = subprocess.run(
+                ["./scripts/workflow/preflight.sh", "--task-id", "demo-task"],
+                cwd=target_repo,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertNotEqual(failed.returncode, 0)
+            self.assertIn("WF-SYNC-DIRTY", failed.stdout)
+
+    def test_ship_check_fails_when_branch_is_stale_in_coop_mode(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            target_repo = (Path(tmp_dir) / "target").resolve()
+            remote_repo = (Path(tmp_dir) / "remote.git").resolve()
+            peer_repo = (Path(tmp_dir) / "peer").resolve()
+            self.init_git_repo(target_repo)
+            self.init_bare_remote(remote_repo)
+            subprocess.run(
+                ["git", "-C", str(target_repo), "remote", "add", "origin", str(remote_repo)],
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            self.bootstrap_repo(target_repo, "--collaboration", "co-op", "--trunk-branch", "main")
+            self.commit_all(target_repo, "bootstrap repo kit")
+            subprocess.run(
+                ["git", "-C", str(target_repo), "push", "-u", "origin", "main"],
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            subprocess.run(
+                ["git", "-C", str(target_repo), "checkout", "-q", "-b", "codex/demo-task"],
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            subprocess.run(
+                ["./scripts/workflow/setup-worktree.sh", "--task-id", "demo-task", "--tier", "T2"],
+                cwd=target_repo,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.write_ready_packet(target_repo, task_id="demo-task", tier="T2", include_release=True)
+            packet_path = target_repo / "docs" / "execution" / "tasks" / "demo-task" / "working-memory.md"
+            packet_text = packet_path.read_text(encoding="utf-8").replace(
+                "- Collaboration profile: `solo`\n",
+                "- Collaboration profile: `co-op`\n",
+            )
+            packet_path.write_text(packet_text, encoding="utf-8")
+            self.commit_all(target_repo, "prepare task branch")
+
+            self.clone_peer_repo(remote_repo, peer_repo)
+            (peer_repo / "README.md").write_text("peer change\n", encoding="utf-8")
+            subprocess.run(["git", "-C", str(peer_repo), "add", "README.md"], check=True, capture_output=True, text=True)
+            subprocess.run(
+                ["git", "-C", str(peer_repo), "commit", "-q", "-m", "advance trunk"],
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            subprocess.run(
+                ["git", "-C", str(peer_repo), "push", "origin", "main"],
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+
+            failed = self.run_guard(
+                target_repo,
+                "ship",
+                "--task-id",
+                "demo-task",
+                "--changed-file",
+                "AGENTS.md",
+                "--changed-file",
+                "docs/execution/tasks/demo-task/working-memory.md",
+            )
+            self.assertNotEqual(failed.returncode, 0)
+            self.assertIn("WF-SYNC-BRANCH", failed.stdout)

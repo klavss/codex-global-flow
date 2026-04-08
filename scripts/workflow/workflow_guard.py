@@ -8,6 +8,12 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
+SCRIPT_DIR = Path(__file__).resolve().parent
+if str(SCRIPT_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPT_DIR))
+
+from sync_check import load_workflow_settings, run_sync_audit
+
 
 PACKET_FILES = [
     "working-memory.md",
@@ -54,6 +60,8 @@ FIELD_PREFIXES = {
         "Tier",
         "Current gate",
         "Current milestone",
+        "Collaboration profile",
+        "Designated trunk",
         "Continue building on this milestone",
         "Required reopen before continuing",
         "Current drift class",
@@ -560,6 +568,12 @@ def default_fix(context: PacketContext, rule_id: str) -> str:
             f"Refresh `{context.file_rel('release-rollout-note.md')}` with rollout, rollback, and open-risk notes. "
             f"{waiver_fix_text(context, rule_id)}"
         )
+    if rule_id.startswith("WF-SYNC"):
+        return (
+            "Run the sync audit, reconcile the local checkout with the configured remote trunk, "
+            f"then rerun the workflow gate. Use `./scripts/workflow/sync-check.sh start` before broad work "
+            f"and `./scripts/workflow/sync-check.sh end` before PR or closeout. {waiver_fix_text(context, rule_id)}"
+        )
     raise ValueError(f"Unknown rule id: {rule_id}")
 
 
@@ -655,6 +669,19 @@ def apply_preflight_checks(context: PacketContext, findings: list[Finding]) -> N
                 "The T2 plan must say whether the clean-slate challenge passed or was explicitly waived before broad implementation starts.",
             )
 
+    settings = load_workflow_settings(context.repo_root)
+    if settings.collaboration_mode == "co-op":
+        audit = run_sync_audit(context.repo_root, "start")
+        for audit_finding in audit.findings:
+            add_finding(
+                findings,
+                context,
+                audit_finding.rule_id,
+                audit_finding.severity,
+                audit_finding.summary,
+                audit_finding.fix,
+            )
+
 
 def apply_ship_checks(context: PacketContext, changed_files: list[str], findings: list[Finding]) -> None:
     if TIER_ORDER[context.tier] < TIER_ORDER["T1"]:
@@ -707,27 +734,36 @@ def apply_ship_checks(context: PacketContext, changed_files: list[str], findings
             "Final ship checks need a ready `test-report.md` for non-trivial work.",
         )
 
-    if release_note_ready(context):
-        return
+    if not release_note_ready(context):
+        if context.tier == "T2":
+            add_finding(
+                findings,
+                context,
+                "WF-RELEASE-HYGIENE",
+                "error",
+                "T2 ship checks need a ready `release-rollout-note.md` unless you record a waiver.",
+            )
+        elif release_hygiene_changes(changed_files):
+            add_finding(
+                findings,
+                context,
+                "WF-RELEASE-HYGIENE",
+                "warning",
+                "This T1 ship check changed maintainer-facing workflow or rollout surfaces, so a ready `release-rollout-note.md` is still expected before closeout.",
+            )
 
-    if context.tier == "T2":
-        add_finding(
-            findings,
-            context,
-            "WF-RELEASE-HYGIENE",
-            "error",
-            "T2 ship checks need a ready `release-rollout-note.md` unless you record a waiver.",
-        )
-        return
-
-    if release_hygiene_changes(changed_files):
-        add_finding(
-            findings,
-            context,
-            "WF-RELEASE-HYGIENE",
-            "warning",
-            "This T1 ship check changed maintainer-facing workflow or rollout surfaces, so a ready `release-rollout-note.md` is still expected before closeout.",
-        )
+    settings = load_workflow_settings(context.repo_root)
+    if settings.collaboration_mode == "co-op":
+        audit = run_sync_audit(context.repo_root, "end")
+        for audit_finding in audit.findings:
+            add_finding(
+                findings,
+                context,
+                audit_finding.rule_id,
+                audit_finding.severity,
+                audit_finding.summary,
+                audit_finding.fix,
+            )
 
 
 def print_findings(stage: str, context: PacketContext, findings: list[Finding]) -> int:

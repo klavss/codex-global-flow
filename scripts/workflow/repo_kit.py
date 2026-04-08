@@ -9,6 +9,20 @@ import sys
 import tomllib
 from pathlib import Path
 
+SCRIPT_DIR = Path(__file__).resolve().parent
+if str(SCRIPT_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPT_DIR))
+
+from sync_check import (
+    WorkflowSettings,
+    detect_default_trunk,
+    github_remote_names,
+    load_workflow_settings,
+    workflow_config_path,
+    workflow_config_findings,
+    write_workflow_settings,
+)
+
 
 class RepoKitError(Exception):
     pass
@@ -50,6 +64,7 @@ REPO_KIT_COPY_PATHS = (
 REPO_KIT_REQUIRED_FILES = (
     "AGENTS.md",
     ".codex/config.toml",
+    ".codex/workflow.toml",
     ".agents/skills/botbrigade/SKILL.md",
     ".agents/skills/botbrigade-plan/SKILL.md",
     ".agents/skills/botbrigade-review/SKILL.md",
@@ -63,6 +78,8 @@ REPO_KIT_REQUIRED_FILES = (
     "scripts/workflow/preflight.sh",
     "scripts/workflow/ship-check.sh",
     "scripts/workflow/run-repo-tests.sh",
+    "scripts/workflow/sync-check.sh",
+    "scripts/workflow/sync_check.py",
     "scripts/workflow/workflow_guard.py",
     "scripts/workflow/repo_kit.py",
 )
@@ -155,6 +172,9 @@ def plan_repo_kit_sync(source_repo: Path, target_repo: Path, *, overwrite: bool)
 
     for source_path, relative_path in iter_repo_kit_files(source_repo):
         target_path = target_repo / relative_path
+        if relative_path == ".codex/workflow.toml" and target_path.exists():
+            actions.append({"action": "keep", "path": relative_path})
+            continue
         if not (target_path.exists() or target_path.is_symlink()):
             actions.append({"action": "create", "path": relative_path})
             continue
@@ -244,6 +264,7 @@ def help_command_findings(repo_root: Path) -> list[str]:
         ["./scripts/workflow/validate-worktree.sh", "--help"],
         ["./scripts/workflow/preflight.sh", "--help"],
         ["./scripts/workflow/ship-check.sh", "--help"],
+        ["./scripts/workflow/sync-check.sh", "--help"],
     ]
     for command in commands:
         result = subprocess.run(
@@ -329,9 +350,35 @@ def doctor_findings(repo_root: Path) -> list[str]:
         findings.append("Missing required repo-kit directory: docs/execution/tasks")
 
     findings.extend(config_findings(repo_root))
+    findings.extend(workflow_config_findings(repo_root))
     findings.extend(marker_findings(repo_root))
     findings.extend(help_command_findings(repo_root))
     return findings
+
+
+def resolve_collaboration_mode(mode: str) -> str:
+    if mode == "auto":
+        return "solo"
+    return mode
+
+
+def desired_workflow_settings(target_repo: Path, args: argparse.Namespace) -> WorkflowSettings:
+    config_path = workflow_config_path(target_repo)
+    if (
+        config_path.exists()
+        and args.collaboration == "auto"
+        and args.trunk_branch is None
+        and args.remote_name == "origin"
+    ):
+        return load_workflow_settings(target_repo)
+
+    collaboration_mode = resolve_collaboration_mode(args.collaboration)
+    trunk_branch = args.trunk_branch or detect_default_trunk(target_repo, args.remote_name)
+    return WorkflowSettings(
+        collaboration_mode=collaboration_mode,
+        remote_name=args.remote_name,
+        trunk_branch=trunk_branch,
+    )
 
 
 def init_repo_kit(args: argparse.Namespace) -> int:
@@ -360,14 +407,32 @@ def init_repo_kit(args: argparse.Namespace) -> int:
     confirm_or_exit(args.yes)
     apply_repo_kit_sync(source_repo, target_repo, actions)
     (target_repo / "docs" / "execution" / "tasks").mkdir(parents=True, exist_ok=True)
+    workflow_settings = desired_workflow_settings(target_repo, args)
+    write_workflow_settings(target_repo, workflow_settings)
     print("Repo workflow kit init complete.")
     print("Trust the repo, run `python3 scripts/workflow/repo_kit.py doctor`, then start the task with `./scripts/workflow/setup-worktree.sh`.")
+    print(
+        f"Collaboration mode: {workflow_settings.collaboration_mode} "
+        f"(remote `{workflow_settings.remote_name}`, trunk `{workflow_settings.trunk_branch}`)."
+    )
+    github_remotes = github_remote_names(target_repo)
+    if args.collaboration == "auto" and github_remotes:
+        print(
+            "GitHub remote detected. The repo still defaulted to `solo` mode. "
+            "Use `--collaboration co-op` when shared GitHub or shared deploy truth should be enforced."
+        )
+    if workflow_settings.collaboration_mode == "co-op" and not github_remotes:
+        print(
+            "Co-op mode is enabled without a detected GitHub remote. "
+            "That is allowed, but sync checks will expect the configured shared remote to exist."
+        )
     return 0
 
 
 def doctor_repo_kit(args: argparse.Namespace) -> int:
     target_repo = require_git_repo(resolve_repo_path(args.repo, Path.cwd()))
     findings = doctor_findings(target_repo)
+    settings = load_workflow_settings(target_repo)
 
     print(f"Repo workflow kit doctor for `{target_repo}`")
     if findings:
@@ -378,6 +443,10 @@ def doctor_repo_kit(args: argparse.Namespace) -> int:
 
     print("Result: passed")
     print("Repo workflow kit surfaces are present and the lean contract is intact.")
+    print(
+        f"Collaboration mode: {settings.collaboration_mode} "
+        f"(remote `{settings.remote_name}`, trunk `{settings.trunk_branch}`)."
+    )
     print("Use `./scripts/workflow/setup-worktree.sh --task-id <task-id> --tier T1|T2 --validate` for non-trivial task start.")
     return 0
 
@@ -392,6 +461,21 @@ def build_parser() -> argparse.ArgumentParser:
     init_parser.add_argument("--overwrite", action="store_true", help="Replace conflicting managed files.")
     init_parser.add_argument("--dry-run", action="store_true", help="Print planned changes only.")
     init_parser.add_argument("--yes", action="store_true", help="Skip confirmation prompts.")
+    init_parser.add_argument(
+        "--collaboration",
+        choices=["auto", "solo", "co-op"],
+        default="auto",
+        help="Choose `co-op` only for repos where shared GitHub or deploy truth should be enforced.",
+    )
+    init_parser.add_argument(
+        "--remote-name",
+        default="origin",
+        help="Shared remote name used when `co-op` mode is enabled.",
+    )
+    init_parser.add_argument(
+        "--trunk-branch",
+        help="Designated long-lived trunk branch. Defaults to the remote HEAD branch when detectable, otherwise `main`.",
+    )
 
     doctor_parser = subparsers.add_parser("doctor", help="Validate that the repo workflow kit is healthy.")
     doctor_parser.add_argument("--repo", help="Path to the target Git repo. Defaults to the current directory.")
