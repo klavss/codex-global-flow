@@ -8,6 +8,12 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
+SCRIPT_DIR = Path(__file__).resolve().parent
+if str(SCRIPT_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPT_DIR))
+
+from sync_check import load_workflow_settings, run_sync_audit
+
 
 PACKET_FILES = [
     "working-memory.md",
@@ -54,6 +60,8 @@ FIELD_PREFIXES = {
         "Tier",
         "Current gate",
         "Current milestone",
+        "Collaboration profile",
+        "Designated trunk",
         "Continue building on this milestone",
         "Required reopen before continuing",
         "Current drift class",
@@ -136,6 +144,7 @@ SECTION_HEADINGS = {
         "## Research Triggers",
         "## Architecture And Control-Surface Triggers",
         "## ADR And Architecture Decision Record",
+        "## Clean-Slate Challenge Gate",
         "## Rollback, Reversibility, And Observability",
         "## Affected Surfaces",
         "## Milestones And Review Loops",
@@ -178,48 +187,35 @@ SECTION_HEADINGS = {
 BEHAVIOR_PREFIXES = (
     ".agents/",
     ".codex/",
-    "package/",
+    "docs/",
     "scripts/",
     "tests/",
 )
 BEHAVIOR_FILES = {
     "AGENTS.md",
-    "package/install-spec.json",
-    "package/codex-home/config.workflow.toml",
+    "README.md",
 }
 
 ADR_REQUIRED_PREFIXES = (
     ".agents/",
     ".codex/",
-    "package/",
     "scripts/workflow/",
 )
 ADR_REQUIRED_FILES = {
     "AGENTS.md",
-    "package/install-spec.json",
-    "package/codex-home/config.workflow.toml",
-    "docs/workflow-v2-design.md",
+    "docs/workflow.md",
+    "docs/task-packets.md",
 }
 
 RELEASE_HYGIENE_PREFIXES = (
     ".agents/",
     ".codex/",
-    "package/",
+    "docs/",
     "scripts/workflow/",
-    "docs/adr/",
 )
 RELEASE_HYGIENE_FILES = {
     "AGENTS.md",
     "README.md",
-    "docs/automation-recipes.md",
-    "docs/codex-app-workflow.md",
-    "docs/workflow-dogfooding.md",
-    "docs/workflow-enforcement.md",
-    "docs/workflow-research-and-retro.md",
-    "docs/workflow-v2-design.md",
-    "docs/worktree-protocol.md",
-    "package/install-spec.json",
-    "package/codex-home/config.workflow.toml",
 }
 
 
@@ -236,7 +232,7 @@ class PacketContext:
     repo_root: Path
     packet_dir: Path
     packet_rel: str
-    task_id: str | None
+    task_id: str
     branch: str
     tier: str
     current_gate: str
@@ -282,14 +278,13 @@ def current_branch(repo_root: Path) -> str:
 def branch_task_id(branch: str) -> str | None:
     if not branch.startswith("codex/"):
         return None
-    return branch.split("/", 1)[1] or None
+    task_id = branch.split("/", 1)[1]
+    return task_id or None
 
 
-def packet_dir_for(repo_root: Path, task_id: str | None) -> tuple[Path, str]:
-    if task_id:
-        packet_rel = f"docs/execution/tasks/{task_id}"
-        return repo_root / packet_rel, packet_rel
-    return repo_root / "docs/execution", "docs/execution"
+def packet_dir_for(repo_root: Path, task_id: str) -> tuple[Path, str]:
+    packet_rel = f"docs/execution/tasks/{task_id}"
+    return repo_root / packet_rel, packet_rel
 
 
 def read_text(path: Path) -> str:
@@ -309,8 +304,7 @@ def parse_list_field(text: str, field_name: str) -> str:
 
 
 def normalize_field_value(value: str) -> str:
-    normalized = value.strip().strip("`").strip()
-    return normalized
+    return value.strip().strip("`").strip()
 
 
 def doc_has_required_fields(text: str, required_fields: list[str]) -> bool:
@@ -331,17 +325,11 @@ def missing_required_fields(text: str, required_fields: list[str]) -> list[str]:
 
 
 def doc_has_placeholders(doc_name: str, text: str) -> bool:
-    for placeholder in DOC_PLACEHOLDERS.get(doc_name, []):
-        if placeholder in text:
-            return True
-    return False
+    return any(placeholder in text for placeholder in DOC_PLACEHOLDERS.get(doc_name, []))
 
 
 def doc_has_required_sections(doc_name: str, text: str) -> bool:
-    for heading in SECTION_HEADINGS.get(doc_name, []):
-        if heading not in text:
-            return False
-    return True
+    return all(heading in text for heading in SECTION_HEADINGS.get(doc_name, []))
 
 
 def doc_ready(doc_name: str, path: Path) -> bool:
@@ -359,7 +347,7 @@ def doc_ready(doc_name: str, path: Path) -> bool:
 
 
 def collect_waiver_ids(packet_dir: Path) -> set[str]:
-    waiver_pattern = re.compile(r"Waiver ID:\s*(WF-[A-Z-]+)")
+    waiver_pattern = re.compile(r"Waiver ID:\s*(WF-[A-Z0-9-]+)")
     waivers: set[str] = set()
     for file_name in PACKET_FILES:
         file_path = packet_dir / file_name
@@ -369,7 +357,7 @@ def collect_waiver_ids(packet_dir: Path) -> set[str]:
     return waivers
 
 
-def detect_tier(packet_dir: Path, explicit_tier: str | None, *, has_task_context: bool) -> str:
+def detect_tier(packet_dir: Path, explicit_tier: str | None) -> str:
     if explicit_tier:
         return explicit_tier
 
@@ -383,10 +371,7 @@ def detect_tier(packet_dir: Path, explicit_tier: str | None, *, has_task_context
     if selected_tier in TIER_ORDER:
         return selected_tier
 
-    if has_task_context:
-        return "T1"
-
-    return "T0"
+    return "T1"
 
 
 def detect_current_gate(packet_dir: Path) -> str:
@@ -396,16 +381,12 @@ def detect_current_gate(packet_dir: Path) -> str:
 
 def build_context(repo_root: Path, task_id: str | None, explicit_tier: str | None) -> PacketContext:
     branch = current_branch(repo_root)
-    if task_id:
-        effective_task_id = task_id
-    else:
-        branch_task = branch_task_id(branch)
-        if branch_task:
-            effective_task_id = branch_task
-        else:
-            effective_task_id = None
+    effective_task_id = task_id or branch_task_id(branch)
+    if not effective_task_id:
+        raise SystemExit("Missing --task-id and current branch is not `codex/<task-id>`.")
+
     packet_dir, packet_rel = packet_dir_for(repo_root, effective_task_id)
-    tier = detect_tier(packet_dir, explicit_tier, has_task_context=effective_task_id is not None)
+    tier = detect_tier(packet_dir, explicit_tier)
     current_gate = detect_current_gate(packet_dir)
     waivers = collect_waiver_ids(packet_dir)
     return PacketContext(
@@ -420,33 +401,13 @@ def build_context(repo_root: Path, task_id: str | None, explicit_tier: str | Non
     )
 
 
-def recommended_stage_command(context: PacketContext, stage: str) -> str:
-    command = {
-        "preflight": "./scripts/workflow/preflight.sh",
-        "audit": "./scripts/workflow/audit-workflow.sh",
-        "commit": "./scripts/workflow/commit-check.sh",
-        "ship": "./scripts/workflow/ship-check.sh",
-    }[stage]
-    if context.task_id:
-        return f"{command} --task-id {context.task_id}"
-    return command
-
-
 def packet_file_paths(context: PacketContext) -> set[str]:
     return {context.file_rel(file_name) for file_name in PACKET_FILES}
 
 
-def resolve_changed_files(
-    context: PacketContext,
-    changed_files_override: list[str],
-    staged: bool,
-    stage: str,
-) -> list[str]:
+def resolve_changed_files(context: PacketContext, changed_files_override: list[str], staged: bool) -> list[str]:
     if changed_files_override:
-        return changed_files_override
-
-    if stage == "preflight":
-        return []
+        return sorted(set(changed_files_override))
 
     git_args = ["diff", "--name-only"]
     if staged:
@@ -454,16 +415,17 @@ def resolve_changed_files(
     else:
         git_args.append("HEAD")
 
-    output = run_git(context.repo_root, *git_args)
+    try:
+        output = run_git(context.repo_root, *git_args)
+    except subprocess.CalledProcessError:
+        output = run_git(context.repo_root, "diff", "--name-only")
+
     changed_files = {line for line in output.splitlines() if line.strip()}
-
-    if not staged:
-        try:
-            untracked = run_git(context.repo_root, "ls-files", "--others", "--exclude-standard")
-        except subprocess.CalledProcessError:
-            untracked = ""
-        changed_files.update(line for line in untracked.splitlines() if line.strip())
-
+    try:
+        untracked = run_git(context.repo_root, "ls-files", "--others", "--exclude-standard")
+    except subprocess.CalledProcessError:
+        untracked = ""
+    changed_files.update(line for line in untracked.splitlines() if line.strip())
     return sorted(changed_files)
 
 
@@ -502,146 +464,32 @@ def has_adr_ready(context: PacketContext) -> bool:
     return read_text(adr_path).strip() != ""
 
 
-def repo_relative_path(context: PacketContext, path: Path | None) -> str | None:
-    if path is None:
-        return None
-    try:
-        return str(path.relative_to(context.repo_root))
-    except ValueError:
-        return str(path)
+def t2_clean_slate_ready(context: PacketContext) -> bool:
+    plan_text = read_optional(context.file_path("plan.md"))
+    required = normalize_field_value(parse_list_field(plan_text, "Clean-slate review required")).lower()
+    lane = normalize_field_value(parse_list_field(plan_text, "Clean-slate reviewer lane"))
+    status = normalize_field_value(parse_list_field(plan_text, "Clean-slate status")).lower()
+    evidence = normalize_field_value(parse_list_field(plan_text, "Clean-slate evidence"))
+    waiver_id = normalize_field_value(parse_list_field(plan_text, "Clean-slate waiver ID"))
+    residual_risk = normalize_field_value(parse_list_field(plan_text, "Clean-slate residual risk"))
 
-
-def waiver_fix_text(context: PacketContext, rule_id: str) -> str:
-    return (
-        f"If you must bypass it, record `Waiver ID: {rule_id}` in "
-        f"`{context.file_rel('working-memory.md')}`."
-    )
-
-
-def default_fix(context: PacketContext, rule_id: str) -> str:
-    if rule_id == "WF-PLAN":
-        return (
-            f"Refresh `{context.file_rel('working-memory.md')}` and `{context.file_rel('plan.md')}`, "
-            f"then rerun `{recommended_stage_command(context, 'preflight')}`. "
-            f"{waiver_fix_text(context, rule_id)}"
-        )
-    if rule_id == "WF-PACKET-FRESHNESS":
-        return (
-            f"Update `{context.file_rel('working-memory.md')}` or another file under "
-            f"`{context.packet_rel}/` in the same slice so the drift rationale and milestone continuation stay current. "
-            f"{waiver_fix_text(context, rule_id)}"
-        )
-    if rule_id == "WF-TEST-EVIDENCE":
-        return (
-            f"Refresh `{context.file_rel('test-report.md')}` with the commands you ran, the evidence those commands produced, "
-            f"and any remaining gaps. {waiver_fix_text(context, rule_id)}"
-        )
-    if rule_id == "WF-ADR":
-        adr_rel = repo_relative_path(context, parse_adr_path(context))
-        adr_target = f"`{adr_rel}`" if adr_rel else f"the ADR path in `{context.file_rel('plan.md')}`"
-        return (
-            f"Point `{context.file_rel('plan.md')}` at a real ADR and refresh {adr_target}. "
-            f"{waiver_fix_text(context, rule_id)}"
-        )
-    if rule_id == "WF-REVIEW":
-        return (
-            f"Refresh `{context.file_rel('review-report.md')}` with the final review evidence, recommendation, "
-            f"and residual risk. {waiver_fix_text(context, rule_id)}"
-        )
-    if rule_id == "WF-RELEASE-HYGIENE":
-        return (
-            f"Refresh `{context.file_rel('release-rollout-note.md')}` with rollout, migration, fallback, and open-risk notes. "
-            f"{waiver_fix_text(context, rule_id)}"
-        )
-    raise ValueError(f"Unknown rule id: {rule_id}")
-
-
-def add_finding(
-    findings: list[Finding],
-    context: PacketContext,
-    rule_id: str,
-    severity: str,
-    summary: str,
-    fix: str | None = None,
-) -> None:
-    if rule_id in context.waivers:
-        return
-    findings.append(
-        Finding(
-            rule_id=rule_id,
-            severity=severity,
-            summary=summary,
-            fix=fix or default_fix(context, rule_id),
-        )
-    )
-
-
-def apply_preflight_checks(context: PacketContext, findings: list[Finding]) -> None:
-    if TIER_ORDER[context.tier] < TIER_ORDER["T1"]:
-        return
-
-    if not doc_ready("working-memory.md", context.file_path("working-memory.md")):
-        add_finding(
-            findings,
-            context,
-            "WF-PLAN",
-            "error",
-            f"The active working-memory artifact is missing or still looks like a template: `{context.file_rel('working-memory.md')}`.",
-        )
-
-    if not doc_ready("plan.md", context.file_path("plan.md")):
-        add_finding(
-            findings,
-            context,
-            "WF-PLAN",
-            "error",
-            f"The active plan artifact is missing or still looks like a template: `{context.file_rel('plan.md')}`.",
-        )
-
-    if context.task_id and not context.packet_dir.exists():
-        add_finding(
-            findings,
-            context,
-            "WF-PLAN",
-            "error",
-            f"The task packet directory does not exist yet: `{context.packet_rel}`.",
-        )
-
-    if context.tier == "T2":
-        plan_text = read_optional(context.file_path("plan.md"))
-        missing_rollback_fields = missing_required_fields(
-            plan_text,
-            [
-                "Rollback owner",
-                "Rollback action",
-                "Reversibility limits",
-                "Stop condition",
-                "Observability signals to watch",
-                "Expected failure modes",
-            ],
-        )
-        if missing_rollback_fields:
-            add_finding(
-                findings,
-                context,
-                "WF-PLAN",
-                "error",
-                "The T2 plan is missing rollback, reversibility, or observability details required before broad implementation starts.",
-            )
-
-        if not has_adr_ready(context):
-            add_finding(
-                findings,
-                context,
-                "WF-ADR",
-                "error",
-                "This T2 task needs a real ADR path and decision record before broad implementation starts.",
-            )
+    if required != "yes":
+        return False
+    if status == "passed":
+        if not lane or not evidence:
+            return False
+        if "single-thread fallback" in lane.lower():
+            return False
+        return True
+    if status == "waived":
+        if not waiver_id or not residual_risk:
+            return False
+        return True
+    return False
 
 
 def packet_files_changed(changed_files: list[str], context: PacketContext) -> bool:
-    packet_paths = packet_file_paths(context)
-    return any(path in packet_paths for path in changed_files)
+    return any(path in packet_file_paths(context) for path in changed_files)
 
 
 def behavior_changes(changed_files: list[str]) -> bool:
@@ -675,28 +523,167 @@ def release_note_ready(context: PacketContext) -> bool:
     return doc_ready("release-rollout-note.md", context.file_path("release-rollout-note.md"))
 
 
-def severity_for_packet_freshness(stage: str, tier: str) -> str:
-    if stage == "audit":
-        return "warning"
-    if stage == "commit":
-        return "warning" if tier == "T1" else "error"
-    return "error"
+def waiver_fix_text(context: PacketContext, rule_id: str) -> str:
+    return (
+        f"If you must bypass it, record `Waiver ID: {rule_id}` in "
+        f"`{context.file_rel('working-memory.md')}`."
+    )
 
 
-def severity_for_test_evidence(stage: str, tier: str) -> str:
-    if stage == "audit":
-        return "warning"
-    if stage == "commit":
-        return "warning" if tier == "T1" else "error"
-    return "error"
+def default_fix(context: PacketContext, rule_id: str) -> str:
+    if rule_id == "WF-PLAN":
+        return (
+            f"Refresh `{context.file_rel('working-memory.md')}` and `{context.file_rel('plan.md')}`, "
+            f"then rerun `./scripts/workflow/preflight.sh --task-id {context.task_id}`. "
+            f"{waiver_fix_text(context, rule_id)}"
+        )
+    if rule_id == "WF-PACKET-FRESHNESS":
+        return (
+            f"Update the active packet in `{context.packet_rel}/` in the same slice as the substantive change. "
+            f"{waiver_fix_text(context, rule_id)}"
+        )
+    if rule_id == "WF-TEST-EVIDENCE":
+        return (
+            f"Refresh `{context.file_rel('test-report.md')}` with commands, evidence, and remaining gaps. "
+            f"{waiver_fix_text(context, rule_id)}"
+        )
+    if rule_id == "WF-ADR":
+        return (
+            f"Point `{context.file_rel('plan.md')}` at a real ADR and make sure that ADR exists. "
+            f"{waiver_fix_text(context, rule_id)}"
+        )
+    if rule_id == "WF-CHALLENGE":
+        return (
+            f"Refresh the clean-slate section in `{context.file_rel('plan.md')}` so the T2 challenge outcome is explicit, "
+            f"then rerun `./scripts/workflow/preflight.sh --task-id {context.task_id}`. "
+            f"{waiver_fix_text(context, rule_id)}"
+        )
+    if rule_id == "WF-REVIEW":
+        return (
+            f"Refresh `{context.file_rel('review-report.md')}` with the final review evidence and recommendation. "
+            f"{waiver_fix_text(context, rule_id)}"
+        )
+    if rule_id == "WF-RELEASE-HYGIENE":
+        return (
+            f"Refresh `{context.file_rel('release-rollout-note.md')}` with rollout, rollback, and open-risk notes. "
+            f"{waiver_fix_text(context, rule_id)}"
+        )
+    if rule_id.startswith("WF-SYNC"):
+        return (
+            "Run the sync audit, reconcile the local checkout with the configured remote trunk, "
+            f"then rerun the workflow gate. Use `./scripts/workflow/sync-check.sh start` before broad work "
+            f"and `./scripts/workflow/sync-check.sh end` before PR or closeout. {waiver_fix_text(context, rule_id)}"
+        )
+    raise ValueError(f"Unknown rule id: {rule_id}")
 
 
-def apply_change_checks(
-    context: PacketContext,
-    changed_files: list[str],
+def add_finding(
     findings: list[Finding],
-    stage: str,
+    context: PacketContext,
+    rule_id: str,
+    severity: str,
+    summary: str,
+    fix: str | None = None,
 ) -> None:
+    if rule_id in context.waivers:
+        return
+    findings.append(
+        Finding(
+            rule_id=rule_id,
+            severity=severity,
+            summary=summary,
+            fix=fix or default_fix(context, rule_id),
+        )
+    )
+
+
+def apply_preflight_checks(context: PacketContext, findings: list[Finding]) -> None:
+    if TIER_ORDER[context.tier] < TIER_ORDER["T1"]:
+        return
+
+    if not context.packet_dir.exists():
+        add_finding(
+            findings,
+            context,
+            "WF-PLAN",
+            "error",
+            f"The task packet directory does not exist yet: `{context.packet_rel}`.",
+        )
+        return
+
+    if not doc_ready("working-memory.md", context.file_path("working-memory.md")):
+        add_finding(
+            findings,
+            context,
+            "WF-PLAN",
+            "error",
+            f"The active working-memory artifact is missing or still looks like a template: `{context.file_rel('working-memory.md')}`.",
+        )
+
+    if not doc_ready("plan.md", context.file_path("plan.md")):
+        add_finding(
+            findings,
+            context,
+            "WF-PLAN",
+            "error",
+            f"The active plan artifact is missing or still looks like a template: `{context.file_rel('plan.md')}`.",
+        )
+
+    if context.tier == "T2":
+        plan_text = read_optional(context.file_path("plan.md"))
+        missing_rollback_fields = missing_required_fields(
+            plan_text,
+            [
+                "Rollback owner",
+                "Rollback action",
+                "Reversibility limits",
+                "Stop condition",
+                "Observability signals to watch",
+                "Expected failure modes",
+            ],
+        )
+        if missing_rollback_fields:
+            add_finding(
+                findings,
+                context,
+                "WF-PLAN",
+                "error",
+                "The T2 plan is missing rollback, reversibility, or observability details required before broad implementation starts.",
+            )
+
+        if not has_adr_ready(context):
+            add_finding(
+                findings,
+                context,
+                "WF-ADR",
+                "error",
+                "This T2 task needs a real ADR path and decision record before broad implementation starts.",
+            )
+
+        if not t2_clean_slate_ready(context):
+            add_finding(
+                findings,
+                context,
+                "WF-CHALLENGE",
+                "error",
+                "The T2 plan must say whether the clean-slate challenge passed or was explicitly waived before broad implementation starts.",
+            )
+
+    settings = load_workflow_settings(context.repo_root)
+    if settings.collaboration_mode == "co-op":
+        audit = run_sync_audit(context.repo_root, "start")
+        for audit_finding in audit.findings:
+            add_finding(
+                findings,
+                context,
+                audit_finding.rule_id,
+                audit_finding.severity,
+                audit_finding.summary,
+                audit_finding.fix,
+            )
+
+
+def apply_ship_checks(context: PacketContext, changed_files: list[str], findings: list[Finding]) -> None:
     if TIER_ORDER[context.tier] < TIER_ORDER["T1"]:
         return
 
@@ -706,7 +693,7 @@ def apply_change_checks(
             findings,
             context,
             "WF-PACKET-FRESHNESS",
-            severity_for_packet_freshness(stage, context.tier),
+            "error",
             f"The current slice changes `{summarize_changed_paths(substantive_changes)}` but no execution-packet files are updated in the same slice.",
         )
 
@@ -715,7 +702,7 @@ def apply_change_checks(
             findings,
             context,
             "WF-TEST-EVIDENCE",
-            severity_for_test_evidence(stage, context.tier),
+            "error",
             "Behavior-sensitive surfaces changed, but the active `test-report.md` is missing or still looks like a template.",
         )
 
@@ -729,18 +716,13 @@ def apply_change_checks(
             "Control-surface changes require a recorded ADR, but the active plan does not point at a ready decision record.",
         )
 
-
-def apply_ship_checks(context: PacketContext, changed_files: list[str], findings: list[Finding]) -> None:
-    if TIER_ORDER[context.tier] < TIER_ORDER["T1"]:
-        return
-
     if not review_report_ready(context):
         add_finding(
             findings,
             context,
             "WF-REVIEW",
             "error",
-            "Final ship or merge checks need a ready `review-report.md` for non-trivial work.",
+            "Final ship checks need a ready `review-report.md` for non-trivial work.",
         )
 
     if not test_report_ready(context):
@@ -749,33 +731,42 @@ def apply_ship_checks(context: PacketContext, changed_files: list[str], findings
             context,
             "WF-TEST-EVIDENCE",
             "error",
-            "Final ship or merge checks need a ready `test-report.md` for non-trivial work.",
+            "Final ship checks need a ready `test-report.md` for non-trivial work.",
         )
 
-    if release_note_ready(context):
-        return
+    if not release_note_ready(context):
+        if context.tier == "T2":
+            add_finding(
+                findings,
+                context,
+                "WF-RELEASE-HYGIENE",
+                "error",
+                "T2 ship checks need a ready `release-rollout-note.md` unless you record a waiver.",
+            )
+        elif release_hygiene_changes(changed_files):
+            add_finding(
+                findings,
+                context,
+                "WF-RELEASE-HYGIENE",
+                "warning",
+                "This T1 ship check changed maintainer-facing workflow or rollout surfaces, so a ready `release-rollout-note.md` is still expected before closeout.",
+            )
 
-    if context.tier == "T2":
-        add_finding(
-            findings,
-            context,
-            "WF-RELEASE-HYGIENE",
-            "error",
-            "T2 ship or merge checks need a ready `release-rollout-note.md` unless you record a waiver.",
-        )
-        return
-
-    if release_hygiene_changes(changed_files):
-        add_finding(
-            findings,
-            context,
-            "WF-RELEASE-HYGIENE",
-            "warning",
-            "This T1 ship or merge check changed maintainer-facing workflow or rollout surfaces, so a ready `release-rollout-note.md` is still expected before closeout.",
-        )
+    settings = load_workflow_settings(context.repo_root)
+    if settings.collaboration_mode == "co-op":
+        audit = run_sync_audit(context.repo_root, "end")
+        for audit_finding in audit.findings:
+            add_finding(
+                findings,
+                context,
+                audit_finding.rule_id,
+                audit_finding.severity,
+                audit_finding.summary,
+                audit_finding.fix,
+            )
 
 
-def print_findings(stage: str, context: PacketContext, findings: list[Finding], advisory: bool) -> int:
+def print_findings(stage: str, context: PacketContext, findings: list[Finding]) -> int:
     header = f"Workflow {stage} check for `{context.packet_rel}` on `{context.branch}`"
     print(header)
     print(f"Tier: {context.tier}")
@@ -785,7 +776,6 @@ def print_findings(stage: str, context: PacketContext, findings: list[Finding], 
         return 0
 
     errors = [finding for finding in findings if finding.severity == "error"]
-    warnings = [finding for finding in findings if finding.severity == "warning"]
 
     for finding in findings:
         print()
@@ -793,30 +783,23 @@ def print_findings(stage: str, context: PacketContext, findings: list[Finding], 
         print(f"- Problem: {finding.summary}")
         print(f"- Fix: {finding.fix}")
 
-    if errors and not advisory:
-        print()
+    print()
+    if errors:
         print("Result: failed")
         return 1
 
-    print()
-    if errors and advisory:
-        print("Result: advisory failure")
-    elif warnings:
-        print("Result: warnings")
-    else:
-        print("Result: passed")
+    print("Result: warnings")
     return 0
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Workflow V2 enforcement checks.")
-    parser.add_argument("stage", choices=["preflight", "audit", "commit", "ship"])
+    parser = argparse.ArgumentParser(description="Workflow packet enforcement checks.")
+    parser.add_argument("stage", choices=["preflight", "ship"])
     parser.add_argument("--repo-root")
     parser.add_argument("--task-id")
     parser.add_argument("--tier", choices=["T0", "T1", "T2"])
     parser.add_argument("--staged", action="store_true")
     parser.add_argument("--changed-file", action="append", default=[])
-    parser.add_argument("--advisory", action="store_true")
     return parser.parse_args()
 
 
@@ -824,18 +807,12 @@ def main() -> int:
     args = parse_args()
     repo_root = detect_repo_root(args.repo_root)
     context = build_context(repo_root, args.task_id, args.tier)
-    changed_files = resolve_changed_files(context, args.changed_file, args.staged, args.stage)
-
     findings: list[Finding] = []
     apply_preflight_checks(context, findings)
-
-    if args.stage in {"audit", "commit", "ship"}:
-        apply_change_checks(context, changed_files, findings, args.stage)
-
     if args.stage == "ship":
+        changed_files = resolve_changed_files(context, args.changed_file, args.staged)
         apply_ship_checks(context, changed_files, findings)
-
-    return print_findings(args.stage, context, findings, args.advisory)
+    return print_findings(args.stage, context, findings)
 
 
 if __name__ == "__main__":

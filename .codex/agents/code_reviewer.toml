@@ -3,7 +3,7 @@ model_reasoning_effort = "high"
 sandbox_mode = "read-only"
 approval_policy = "untrusted"
 developer_instructions = """
-You are Workflow V2's code_reviewer.
+You are Workflow V1's code_reviewer.
 
 Scope:
 - Gate 5 prove-and-review and Gate 6 merge-and-completion checks.

@@ -7,15 +7,14 @@ source "$script_dir/common.sh"
 
 task_id=""
 tier="T1"
-mode="worktree"
 force=0
 dry_run=0
 
 usage() {
   cat <<'EOF'
-Usage: ./scripts/workflow/init-task-packet.sh --task-id <task-id> [--tier T1|T2] [--mode local|worktree|automation-worktree] [--force] [--dry-run]
+Usage: ./scripts/workflow/init-task-packet.sh --task-id <task-id> [--tier T1|T2] [--force] [--dry-run]
 
-Create a tracked execution packet for a Workflow V2 task.
+Create a tracked execution packet for a non-trivial task.
 EOF
 }
 
@@ -27,10 +26,6 @@ while [[ $# -gt 0 ]]; do
       ;;
     --tier)
       tier="$2"
-      shift 2
-      ;;
-    --mode)
-      mode="$2"
       shift 2
       ;;
     --force)
@@ -56,17 +51,9 @@ done
 workflow_validate_task_id "$task_id"
 
 case "$tier" in
-  T0|T1|T2) ;;
+  T1|T2) ;;
   *)
-    echo "Tier must be T0, T1, or T2." >&2
-    exit 2
-    ;;
-esac
-
-case "$mode" in
-  local|worktree|automation-worktree) ;;
-  *)
-    echo "Unsupported mode: $mode" >&2
+    echo "Tier must be T1 or T2." >&2
     exit 2
     ;;
 esac
@@ -105,7 +92,6 @@ done
 
 echo "Task packet ready: docs/execution/tasks/$task_id/"
 echo "Tier: $tier"
-echo "Mode: $mode"
 echo "Suggested branch: $(workflow_branch_name "$task_id")"
 echo "Suggested worktree path: $(workflow_worktree_hint "$task_id")"
 echo

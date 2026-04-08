@@ -1,4 +1,4 @@
-# Release And Rollout Note Template
+# Release And Rollout Note
 
 Use this file when workflow, install, migration, rollout, or maintainer-facing behavior changes.
 
@@ -12,12 +12,6 @@ Verified:
 Verified:
 - Record any user, maintainer, or workflow migration steps.
 
-## Rollout Steps
-
-1.
-2.
-3.
-
 ## Rollback And Stop Conditions
 
 Verified:
@@ -26,7 +20,7 @@ Verified:
 ## Fallback And Compatibility
 
 Verified:
-- Record temporary shims, fallbacks, or compatibility notes.
+- Record any temporary compatibility notes only if they still exist.
 
 ## Open Risks
 

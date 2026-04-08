@@ -1,0 +1,10 @@
+# Repo-local workflow defaults copied by repo_kit.
+#
+# `solo` keeps the lean default.
+# Switch to `co-op` when multiple people or multiple Codex instances can
+# change code in the same GitHub-backed repo.
+
+[collaboration]
+mode = "solo"
+remote_name = "origin"
+trunk_branch = "main"

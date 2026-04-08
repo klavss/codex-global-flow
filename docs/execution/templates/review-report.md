@@ -1,4 +1,4 @@
-# Review Report Template
+# Review Report
 
 Use this file after each meaningful review gate or at closeout for non-trivial work.
 
